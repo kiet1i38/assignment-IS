@@ -57,7 +57,7 @@ public sealed class LoginService(RecordsDb database, Passwords passwords)
             await database.Sessions.Where(x => x.Id == previous).ExecuteDeleteAsync(cancellation);
 
         var roles = await database.AccountRoles.Where(x => x.UserId == current.Id)
-            .Select(x => x.RoleCode).Take(2).ToListAsync(cancellation);
+            .OrderBy(x => x.RoleCode).Select(x => x.RoleCode).Take(2).ToListAsync(cancellation);
         var session = new LoginSession
         {
             Id = Guid.NewGuid(),

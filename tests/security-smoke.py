@@ -1,6 +1,7 @@
 """Repeatable live HTTP checks against the synthetic loopback application."""
 
 import argparse
+from copy import copy
 from html.parser import HTMLParser
 from http.cookiejar import CookieJar
 from pathlib import Path
@@ -28,6 +29,12 @@ class Client:
         self.origin = f"http://127.0.0.1:{port}"
         self.cookies = CookieJar()
         self.opener = build_opener(NoRedirect(), HTTPCookieProcessor(self.cookies))
+
+    def clone(self):
+        replica = Client(int(self.origin.rsplit(":", 1)[1]))
+        for cookie in self.cookies:
+            replica.cookies.set_cookie(copy(cookie))
+        return replica
 
     def request(self, route, data=None):
         encoded = urlencode(data, doseq=True).encode() if data is not None else None
@@ -87,6 +94,37 @@ def verify(port):
         responses.append(status)
     assert responses == [400, 400, 400]
     print("T02/T03 PASS — wrong, disabled and unknown accounts have the same visible failure")
+
+    saved = client.clone()
+    assert client.request("/logout", {})[0] == 403
+    assert client.request("/dashboard")[0] == 200
+    status, headers, _ = client.post("/logout", {}, client.token("/dashboard"))
+    assert status == 303 and headers["Location"] == "/login"
+    assert client.request("/dashboard")[0] == 302
+    assert saved.request("/dashboard")[0] == 302
+    print("T04 PASS — logout revokes the previous server session")
+
+    rotating = Client(port)
+    login_token = rotating.token()
+    anonymous = rotating.clone()
+    assert rotating.post("/login", {"username": "studenta", "password": password}, login_token)[0] == 303
+    assert anonymous.request("/dashboard")[0] == 302
+    authenticated = rotating.clone()
+    assert rotating.login("studenta", password)[0] == 303
+    assert authenticated.request("/dashboard")[0] == 302
+    assert rotating.request("/dashboard")[0] == 200
+    print("T26 PASS — pre-login and previous authenticated references are unusable")
+
+    multi = Client(port)
+    status, headers, _ = multi.login("multi", password)
+    assert status == 303 and headers["Location"] == "/auth/role"
+    assert multi.request("/dashboard")[0] == 302
+    old_role = multi.clone()
+    assert multi.post("/auth/role", {"role": "REGISTRAR"}, multi.token("/auth/role"))[0] == 403
+    assert multi.post("/auth/role", {"role": "LECTURER"}, multi.token("/auth/role"))[0] == 303
+    assert "LECTURER" in multi.request("/dashboard")[2]
+    assert old_role.request("/dashboard")[0] == 302
+    print("Role selection PASS — verifies membership and rotates the session")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -15,7 +16,13 @@ public sealed class LoginForm
     public string Password { get; init; } = "";
 }
 
-public sealed class AuthController(LoginService login) : Controller
+public sealed class RoleForm
+{
+    [Required, StringLength(32)]
+    public string Role { get; init; } = "";
+}
+
+public sealed class AuthController(LoginService login, RoleSelection selection) : Controller
 {
     [HttpGet("/login"), AllowAnonymous]
     public IActionResult LoginPage() => View("Login");
@@ -35,12 +42,38 @@ public sealed class AuthController(LoginService login) : Controller
         }
 
         await SessionIdentity.IssueAsync(HttpContext, session);
+        return FormResults.SeeOther(Response, session.ActiveRole is null ? "/auth/role" : "/dashboard");
+    }
+
+    [HttpGet("/auth/role")]
+    public async Task<IActionResult> Roles(CancellationToken cancellation) =>
+        View("Roles", await selection.ListAsync(SessionIdentity.Actor(HttpContext)!, cancellation));
+
+    [HttpPost("/auth/role"), FormFields("role")]
+    public async Task<IActionResult> ChooseRole([FromForm] RoleForm form, CancellationToken cancellation)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest();
+        var session = await selection.SelectAsync(SessionIdentity.Actor(HttpContext)!, form.Role, cancellation);
+        if (session is null)
+            return Forbid();
+
+        await SessionIdentity.IssueAsync(HttpContext, session);
         return FormResults.SeeOther(Response, "/dashboard");
     }
 
-    [HttpGet("/dashboard"), Authorize]
+    [HttpPost("/logout"), FormFields]
+    public async Task<IActionResult> Logout(CancellationToken cancellation)
+    {
+        await selection.RevokeAsync(SessionIdentity.Actor(HttpContext)!, cancellation);
+        await HttpContext.SignOutAsync(SessionIdentity.Scheme);
+        return FormResults.SeeOther(Response, "/login");
+    }
+
+    [HttpGet("/dashboard")]
     public IActionResult Dashboard()
     {
-        return View("Dashboard", SessionIdentity.Actor(HttpContext)?.Role);
+        var role = SessionIdentity.Actor(HttpContext)?.Role;
+        return role is null ? Redirect("/auth/role") : View("Dashboard", role);
     }
 }

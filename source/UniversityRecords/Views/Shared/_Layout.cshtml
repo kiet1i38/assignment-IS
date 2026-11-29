@@ -6,7 +6,18 @@
     <title>@ViewData["Title"] · University Records</title>
 </head>
 <body>
-    <header><a href="/">University Records</a></header>
+    <header>
+        <a href="/">University Records</a>
+        @if (User.Identity?.IsAuthenticated is true)
+        {
+            <a href="/dashboard">Dashboard</a>
+            <a href="/auth/role">Select role</a>
+            <form method="post" action="/logout">
+                @Html.AntiForgeryToken()
+                <button type="submit">Sign out</button>
+            </form>
+        }
+    </header>
     <main>@RenderBody()</main>
 </body>
 </html>

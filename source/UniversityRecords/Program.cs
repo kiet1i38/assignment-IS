@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UniversityRecords.Data;
 using UniversityRecords.Identity;
@@ -16,6 +17,7 @@ var connection = DatabaseOptions.Connection(builder.Configuration, migrator: fal
 builder.Services.AddDbContext<RecordsDb>(options => DatabaseOptions.Configure(options, connection));
 builder.Services.AddSingleton<Passwords>();
 builder.Services.AddScoped<LoginService>();
+builder.Services.AddScoped<RoleSelection>();
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
@@ -46,7 +48,8 @@ builder.Services.AddAuthentication(SessionIdentity.Scheme)
             return Task.CompletedTask;
         };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -68,7 +71,7 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapControllers();
 app.Run();
 

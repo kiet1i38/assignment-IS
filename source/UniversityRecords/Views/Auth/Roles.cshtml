@@ -1,0 +1,23 @@
+@model IReadOnlyList<string>
+@{
+    ViewData["Title"] = "Select role";
+}
+<h1>Select a role</h1>
+@if (Model.Count == 0)
+{
+    <p>No roles are currently assigned to your account.</p>
+}
+else
+{
+    <form method="post" action="/auth/role">
+        @Html.AntiForgeryToken()
+        <label for="role">Active role</label>
+        <select id="role" name="role">
+            @foreach (var role in Model)
+            {
+                <option value="@role">@role</option>
+            }
+        </select>
+        <button type="submit">Continue</button>
+    </form>
+}

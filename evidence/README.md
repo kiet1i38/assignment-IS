@@ -1,6 +1,10 @@
 # Submission evidence
 
-The application was verified on synthetic data. See [the full test summary](test-summary.txt) for the tested commit and all 48 results. The [input fingerprints](verified-inputs.sha256) identify the application and verification files for that run. The [clean clone log](phase-6.1-clean-clone.txt) records a second run from GitHub.
+The [test summary](test-summary.txt) records all 48 cases on the tested source commit. The suite ran on synthetic data with Docker PostgreSQL and Chromium under both C.UTF-8 and en_US.UTF-8. The [input manifest](verified-inputs.sha256) lists the SHA-256 of each tracked runtime and test input at that commit. The test matrix contains results generated after the run.
+
+## Earlier screenshots and setup log
+
+The screenshots below were captured before the current source commit. The [clean clone log](phase-6.1-clean-clone.txt) also records an earlier revision.
 
 | Required group | Evidence | Observation |
 | --- | --- | --- |

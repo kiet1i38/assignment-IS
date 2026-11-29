@@ -1,0 +1,12 @@
+Phase 4.2 — Isolated authentication verification
+Tested revision e20f4eaa06bded91fa8aa7586023d9f97ea4dd75
+Command: python tests/run.py --suite authentication
+Exit: 0
+
+T01 PASS — authenticated student dashboard
+T42 PASS — one safe failure audit event for each generic response
+T02/T03 PASS — wrong, disabled and unknown accounts have the same visible failure
+T04 PASS — logout revokes the previous server session
+T26 PASS — pre-login and previous authenticated references are unusable
+T05 PASS — account creation persists only a framework password hash
+T24/T39 PASS — disabling revoked the stored session and blocked sign-in

@@ -9,6 +9,7 @@ TO urs_runtime;
 GRANT INSERT ON urs.users, urs.user_roles, urs.sessions, urs.student_profiles,
     urs.enrollments, urs.grades, urs.audit_logs TO urs_runtime;
 GRANT UPDATE (enabled, password_hash) ON urs.users TO urs_runtime;
+GRANT UPDATE (active_role) ON urs.sessions TO urs_runtime;
 GRANT UPDATE (id) ON urs.policy_guard TO urs_runtime;
 GRANT UPDATE (full_name, email, phone, address, version) ON urs.student_profiles TO urs_runtime;
 GRANT UPDATE (status, version) ON urs.enrollments TO urs_runtime;

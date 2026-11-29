@@ -113,6 +113,8 @@ public sealed class AdminService(RecordsDb database, Passwords passwords, AuditW
                     .ExecuteDeleteAsync(cancellation);
                 if (removed == 0)
                     return 409;
+                await database.Sessions.Where(x => x.UserId == targetId && x.ActiveRole == role)
+                    .ExecuteUpdateAsync(set => set.SetProperty(x => x.ActiveRole, (string?)null), cancellation);
                 kind = AuditKind.ROLE_REMOVED;
                 detail = "ROLE_" + role;
                 break;

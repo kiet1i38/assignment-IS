@@ -29,6 +29,7 @@ BEGIN
     IF NOT has_table_privilege(current_user, 'urs.audit_logs', 'INSERT')
        OR NOT has_table_privilege(current_user, 'urs.audit_logs', 'SELECT')
        OR NOT has_column_privilege(current_user, 'urs.users', 'enabled', 'UPDATE')
+       OR NOT has_column_privilege(current_user, 'urs.sessions', 'active_role', 'UPDATE')
        OR NOT has_column_privilege(current_user, 'urs.enrollments', 'status', 'UPDATE') THEN
         RAISE EXCEPTION 'Missing required runtime grants';
     END IF;

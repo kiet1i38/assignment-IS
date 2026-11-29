@@ -502,16 +502,21 @@ def verify_integrated(port):
     path = f"/admin/users/{fixture_id(10)}/roles"
     admin_token = admin.token("/admin/users")
     initial = grade_snapshot(enrollment)
+    restored = False
+    assert admin.post(path + "/remove", {"role": "LECTURER"}, admin_token)[0] == 303
     try:
-        assert admin.post(path + "/remove", {"role": "LECTURER"}, admin_token)[0] == 303
         status, headers, _ = grade_post(multi, enrollment, "8.75", token, initial.split("|")[1])
         assert status == 403 and grade_snapshot(enrollment) == initial
         assert_audit(headers, "GRADE_WRITE_REJECTED|DENIED|f|f|ONCE")
         assert multi.post("/auth/role", {"role": "LECTURER"}, multi.token("/auth/role"))[0] == 403
+        assert admin.post(path + "/add", {"role": "LECTURER"}, admin_token)[0] == 303
+        restored = True
+        assert multi.request(student_grade)[0] == 403
         assert multi.post("/auth/role", {"role": "SYSTEM_ADMINISTRATOR"}, multi.token("/auth/role"))[0] == 303
     finally:
-        assert admin.post(path + "/add", {"role": "LECTURER"}, admin_token)[0] == 303
-    print("T36 PASS — stale lecturer selection cannot write and can reselect a current role")
+        if not restored:
+            assert admin.post(path + "/add", {"role": "LECTURER"}, admin_token)[0] == 303
+    print("T36 PASS — revocation clears active selection and re-grant requires a new selection")
 
     multi = sign_in(port, "multi", password, "LECTURER")
     token = multi.token(f"/courses/{course}/roster")
@@ -582,7 +587,12 @@ def verify_input_and_audit(port):
     assert_audit(headers, "GRADE_WRITE_REJECTED|DENIED|f|f|ONCE")
     audit_page = auditor.request("/audit/logs?type=GRADE_WRITE_REJECTED&result=DENIED")
     assert audit_page[0] == 200 and headers["X-Request-Id"] in audit_page[2] and password not in audit_page[2]
-    print("T20 PASS — rejected grade write appears in the Auditor view with unchanged grade")
+    no_session = Client(port)
+    status, headers, _ = no_session.request(f"/enrollments/{enrollment}/grade/update",
+                                            {"score": "8.00", "version": version})
+    assert status == 401 and grade_snapshot(enrollment) == before
+    assert_audit(headers, "GRADE_WRITE_REJECTED|DENIED|t|f|ONCE")
+    print("T20 PASS — authenticated denial and unauthenticated challenge each record one safe event")
 
     for score in ("-1", "10.01", "7.001", "not-a-score"):
         status, headers, _ = grade_post(lecturer, enrollment, score, lecturer_token, version)

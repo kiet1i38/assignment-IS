@@ -41,13 +41,17 @@ builder.Services.AddAuthentication(SessionIdentity.Scheme)
         options.SlidingExpiration = false;
         options.LoginPath = "/login";
         options.Events.OnValidatePrincipal = SessionIdentity.ValidateAsync;
-        options.Events.OnRedirectToLogin = context =>
+        options.Events.OnRedirectToLogin = async context =>
         {
             if (HttpMethods.IsGet(context.Request.Method))
+            {
                 context.Response.Redirect("/login");
-            else
-                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return Task.CompletedTask;
+                return;
+            }
+
+            if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<GradeMutationAttribute>() is not null)
+                await GradeMutationAttribute.RecordDenialAsync(context.HttpContext, StatusCodes.Status401Unauthorized);
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         };
         options.Events.OnRedirectToAccessDenied = context =>
         {

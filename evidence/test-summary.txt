@@ -1,0 +1,56 @@
+University Records System — isolated full-suite verification
+Tested revision b063a6439ac51ae06d7563e93ed7da1d9e3618f1
+Command: python tests/run.py --suite all
+PostgreSQL 16 image pinned by digest; synthetic data; actual Chromium rendering.
+Result: 48 PASS, 0 FAIL, 0 NOT RUN.
+
+Category counts: Audit 4, Auth 8, Authorization 30, Database/security 1, Injection/input 5
+
+T01 PASS — authenticated student dashboard
+T02 PASS — wrong, disabled and unknown accounts have the same visible failure
+T03 PASS — wrong, disabled and unknown accounts have the same visible failure
+T04 PASS — logout revokes the previous server session
+T05 PASS — account creation persists only a framework password hash
+T06 PASS — own profile, enrollments and grades stay scoped
+T07 PASS — own profile, enrollments and grades stay scoped
+T08 PASS — student and registrar cannot write grades; registrar can read
+T09 PASS — lecturer sees the assigned roster
+T10 PASS — scoped grade and audit committed
+T11 PASS — foreign-course grade denied with unchanged database row
+T12 PASS — registrar creates and updates a student, then adds a unique enrollment
+T13 PASS — student and registrar cannot write grades; registrar can read
+T14 PASS — auditor reads a filtered, bounded view of real events
+T15 PASS — policy is visible and academic or account writes are denied
+T16 PASS — role assignment changed PostgreSQL and recorded audit
+T17 PASS — administrator-only session is denied access to an existing grade page
+T18 PASS — quote-containing input did not authenticate or expose a database error
+T19 PASS — literal markup persisted, rendered as text and produced no script element in Chromium
+T20 PASS — rejected grade write appears in the Auditor view with unchanged grade
+T21 PASS — the score range, decimal scale and allowlisted fields are enforced
+T22 PASS — PostgreSQL denied real UPDATE, DELETE and TRUNCATE commands
+T23 PASS — separately assigned lecturer role gives scoped grade access
+T24 PASS — disabling revoked the stored session and blocked sign-in
+T25 PASS — valid authenticated writes require a valid antiforgery token
+T26 PASS — pre-login and previous authenticated references are unusable
+T27 PASS — self-grant and removal or disable of the last active administrator were denied
+T28 PASS — stale, missing and withdrawn states leave grade history intact
+T29 PASS — literal markup persisted, rendered as text and produced no script element in Chromium
+T30 PASS — runtime DDL and grade delete were denied, and validation errors expose only a reference
+T31 PASS — a deferred audit failure rolled back the grade transaction
+T32 PASS — allowlisted contact fields update and overposting fails
+T33 PASS — allowlisted contact fields update and overposting fails
+T34 PASS — registrar creates and updates a student, then adds a unique enrollment
+T35 PASS — policy is visible and academic or account writes are denied
+T36 PASS — stale lecturer selection cannot write and can reselect a current role
+T37 PASS — eleven kinds, safe fields, null target deduplication and exact per-request event counts
+T38 PASS — assigned lecturer creates exactly one grade
+T39 PASS — disabling revoked the stored session and blocked sign-in
+T40 PASS — student and registrar cannot write grades; registrar can read
+T41 PASS — foreign course roster and exclusive student are denied
+T42 PASS — one safe failure audit event for each generic response
+T43 PASS — stale, missing and withdrawn states leave grade history intact
+T44 PASS — competing grade and authorization requests serialized; one administrator remained
+T45 PASS — own profile, enrollments and grades stay scoped
+T46 PASS — own profile, enrollments and grades stay scoped
+T47 PASS — all five scopes and the registrar enrollment navigation were verified
+T48 PASS — mixed-course rows are filtered independently

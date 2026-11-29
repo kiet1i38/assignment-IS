@@ -1,0 +1,28 @@
+Phase 4.5 — preliminary 25-case checkpoint
+Consolidated from the three isolated suite runs.
+
+T01 PASS — authenticated student dashboard
+T02 PASS — wrong, disabled and unknown accounts have the same visible failure
+T03 PASS — wrong, disabled and unknown accounts have the same visible failure
+T04 PASS — logout revokes the previous server session
+T05 PASS — account creation persists only a framework password hash
+T06 PASS — own profile, enrollments and grades stay scoped
+T07 PASS — own profile, enrollments and grades stay scoped
+T08 PASS — student and registrar cannot write grades; registrar can read
+T09 PASS — lecturer sees the assigned roster
+T10 PASS — scoped grade and audit committed
+T11 PASS — foreign-course grade denied with unchanged database row
+T12 PASS — registrar creates and updates a student, then adds a unique enrollment
+T13 PASS — student and registrar cannot write grades; registrar can read
+T14 PASS — auditor reads a filtered, bounded view of real events
+T15 PASS — policy is visible and academic or account writes are denied
+T16 PASS — role assignment changed PostgreSQL and recorded audit
+T17 PASS — administrator-only session is denied access to an existing grade page
+T18 PASS — quote-containing input did not authenticate or expose a database error
+T19 PASS — literal markup persisted, rendered as text and produced no script element in Chromium
+T20 PASS — rejected grade write appears in the Auditor view with unchanged grade
+T21 PASS — the score range, decimal scale and allowlisted fields are enforced
+T22 PASS — PostgreSQL denied real UPDATE, DELETE and TRUNCATE commands
+T23 PASS — separately assigned lecturer role gives scoped grade access
+T24 PASS — disabling revoked the stored session and blocked sign-in
+T31 PASS — a deferred audit failure rolled back the grade transaction

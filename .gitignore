@@ -1,0 +1,12 @@
+/docs/
+/assignment IS (1)/
+/IS_Assignment_2026 (1).pdf
+/IS_Assignment_Implementation_Handoff.md
+/.env
+/.env.local
+**/bin/
+**/obj/
+/TestResults/
+/tests/TestResults/
+/tests/node_modules/
+/tests/playwright-report/

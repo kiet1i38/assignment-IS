@@ -1,0 +1,36 @@
+digraph UniversityRecords {
+  graph [rankdir=LR, bgcolor="#ffffff", pad=.28, nodesep=.5, ranksep=.72,
+         fontname="Arial", labelloc=t, fontsize=18, label="University Records System · data flow"]
+  node [shape=box, style="rounded,filled", fillcolor="#ecf4fa", color="#748ca4",
+        fontname="Arial", fontsize=12, margin=".17,.12"]
+  edge [color="#405a73", fontname="Arial", fontsize=10, arrowsize=.75]
+
+  browser [label="Browser\nSign-in and five role workflows"]
+  migrator [label="Migration operator\nSeparate credentials", fillcolor="#fff7e8"]
+
+  subgraph cluster_app {
+    label="ASP.NET Core · application trust boundary"
+    color="#748ca4"; style="rounded,dashed"
+    auth [label="Cookie authentication\nSession, enabled account and CSRF"]
+    policy [label="MVC, explicit DTOs and policy\nActive role, owner and course scope"]
+    response [label="Razor presentation\nEncoded views and safe errors"]
+    auth -> policy [label="Validated identity"]
+    policy -> response [label="Scoped data or safe denial"]
+  }
+
+  subgraph cluster_db {
+    label="PostgreSQL · database trust boundary"
+    color="#748ca4"; style="rounded,dashed"
+    identity [shape=cylinder, label="Accounts, memberships\nand revocable sessions"]
+    academic [shape=cylinder, label="Profiles, courses,\nenrollments and grades"]
+    audit [shape=cylinder, label="Append-only audit\nAuditor reading via application", fillcolor="#e9f6ee"]
+  }
+
+  browser -> auth [label="Request, form and cookie"]
+  response -> browser [label="HTTP response", constraint=false]
+  auth -> identity [dir=both, label="Identity and session"]
+  policy -> academic [dir=both, label="Scoped EF queries or transaction"]
+  policy -> audit [label="Mutation audit in transaction\nDenial audit after rollback"]
+  auth -> audit [label="Authentication events"]
+  migrator -> identity [label="Schema, seed and grants", style=dashed]
+}

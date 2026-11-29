@@ -1,0 +1,7 @@
+Phase 6.1 — clean clone verification
+Base revision cloned from GitHub 34aaaa79e70b32dcbf07f02de92ddc6125766a71
+Verified candidate README SHA-256 83a8d2a82cf13174e69b04f820e9eef0443bbf94d208d1026dcf2309d9853067
+Verified all 63 source, database, dependency and test input fingerprints.
+Commands: dotnet tool restore and python tests/run.py --suite all
+Exit 0. All 48 cases passed in a fresh PostgreSQL fixture from the clean clone.
+The clone omitted private references and local configuration.

@@ -1,0 +1,17 @@
+@model UniversityRecords.Academic.SelectionPage<UniversityRecords.Academic.CourseRow>
+@{
+    ViewData["Title"] = "Courses";
+}
+<h1>Courses</h1>
+<ul>
+    @foreach (var course in Model.Items)
+    {
+        <li>
+            <strong>@course.Code</strong> @course.Title
+        </li>
+    }
+</ul>
+<nav aria-label="Course pages">
+    @if (Model.Page > 0) { <a href="/courses?page=@(Model.Page - 1)&amp;size=@Model.Size">Previous</a> }
+    @if (Model.HasNext) { <a href="/courses?page=@(Model.Page + 1)&amp;size=@Model.Size">Next</a> }
+</nav>

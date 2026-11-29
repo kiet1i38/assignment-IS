@@ -6,6 +6,18 @@
 @if (Model is not null)
 {
     <p>Active role: <strong>@Model</strong></p>
+    @if (Model == UniversityRecords.Data.RoleCodes.Student)
+    {
+        <p><a href="/students/me">My student record</a></p>
+    }
+    @if (Model is UniversityRecords.Data.RoleCodes.Student or UniversityRecords.Data.RoleCodes.Registrar)
+    {
+        <p><a href="/courses">Courses</a></p>
+    }
+    @if (Model == UniversityRecords.Data.RoleCodes.Registrar)
+    {
+        <p><a href="/students">Student records</a></p>
+    }
     @if (Model == UniversityRecords.Data.RoleCodes.Administrator)
     {
         <p><a href="/admin/users">Manage accounts</a></p>

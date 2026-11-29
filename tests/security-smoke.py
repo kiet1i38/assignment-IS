@@ -195,11 +195,83 @@ def verify_admin(port):
     print("T24/T39 PASS — disabling revoked the stored session and blocked sign-in")
 
 
+def fixture_id(number):
+    return UUID(f"00000000-0000-4000-8000-{number:012}")
+
+
+def sign_in(port, username, password, role=None):
+    client = Client(port)
+    assert client.login(username, password)[0] == 303, username
+    if role:
+        assert client.post("/auth/role", {"role": role}, client.token("/auth/role"))[0] == 303
+    return client
+
+
+def create_fixture_account(port, role):
+    password = fixture_password()
+    admin = sign_in(port, "admina", password)
+    username = "test-" + uuid4().hex
+    status, _, _ = admin.post("/admin/users", {
+        "username": username, "password": password, "roles": [role],
+    }, admin.token("/admin/users"))
+    assert status == 303
+    return UUID(db_query(f"SELECT id FROM urs.users WHERE username = '{username}';")), username
+
+
+def verify_records(port):
+    password = fixture_password()
+    student = sign_in(port, "studenta", password)
+    own, foreign = fixture_id(101), fixture_id(102)
+    status, headers, _ = student.request("/students/me")
+    assert status == 302 and headers["Location"] == f"/students/{own}"
+    assert "Synthetic Student A" in student.request(f"/students/{own}")[2]
+    assert "COURSE-A" in student.request(f"/students/{own}/grades")[2]
+    assert "COURSE-C" in student.request(f"/students/{own}/enrollments")[2]
+    for suffix in ("", "/grades", "/enrollments"):
+        status, headers, body = student.request(f"/students/{foreign}{suffix}")
+        assert status == 404 and "Synthetic Student B" not in body and "COURSE-B" not in body
+        assert_audit(headers, "RECORD_ACCESS_REJECTED|DENIED|f|f|ONCE")
+    course_list = student.request("/courses")[2]
+    assert "COURSE-A" in course_list and "COURSE-C" in course_list and "COURSE-B" not in course_list
+    assert student.request("/students")[0] == 403
+    print("T06/T07/T45/T46 PASS — own profile, enrollments and grades stay scoped")
+
+    token = student.token(f"/students/{own}")
+    version = db_query(f"SELECT version FROM urs.student_profiles WHERE id = '{own}';")
+    details = {"version": version, "email": "student.a@example.invalid", "phone": "0000000001", "address": "Fixture A"}
+    assert student.post(f"/students/{own}/contact", {**details, "studentCode": "bad"}, token)[0] == 400
+    assert db_query(f"SELECT version FROM urs.student_profiles WHERE id = '{own}';") == version
+    assert student.post(f"/students/{own}/contact", details, token)[0] == 303
+    assert db_query(f"SELECT student_code, address, version FROM urs.student_profiles WHERE id = '{own}';") == f"SYN-A|Fixture A|{int(version)+1}"
+    print("T32/T33 PASS — allowlisted contact fields update and overposting fails")
+
+    registrar = sign_in(port, "registrar", password)
+    user_id, _ = create_fixture_account(port, "STUDENT")
+    registration = {"userId": str(user_id), "studentCode": "T" + uuid4().hex[:20],
+                    "fullName": "Synthetic QA Student", "email": "qa@example.invalid"}
+    token = registrar.token("/students")
+    status, headers, _ = registrar.post("/students", registration, token)
+    assert status == 303, ("T34 create", status)
+    profile = UUID(headers["Location"].rsplit("/", 1)[1])
+    assert registrar.post(f"/students/{profile}/update", {
+        "version": 0, "fullName": "Updated QA Student", "email": "qa@example.invalid",
+    }, token)[0] == 303
+    assert db_query(f"SELECT full_name FROM urs.student_profiles WHERE id = '{profile}';") == "Updated QA Student"
+    course = fixture_id(201)
+    assert registrar.post("/enrollments", {"studentId": str(profile), "courseId": str(course)}, token)[0] == 303
+    assert registrar.post("/enrollments", {"studentId": str(profile), "courseId": str(course)}, token)[0] == 409
+    assert db_query(f"SELECT status FROM urs.enrollments WHERE student_id = '{profile}' AND course_id = '{course}';") == "ACTIVE"
+    print("T12/T34 PASS — registrar creates and updates a student, then adds a unique enrollment")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=5186)
     parser.add_argument("--admin", action="store_true")
+    parser.add_argument("--records", action="store_true")
     args = parser.parse_args()
     verify(args.port)
     if args.admin:
         verify_admin(args.port)
+    if args.records:
+        verify_records(args.port)

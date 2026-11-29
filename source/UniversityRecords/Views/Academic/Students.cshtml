@@ -1,0 +1,36 @@
+@model UniversityRecords.Academic.StudentPage
+@{
+    ViewData["Title"] = "Students";
+}
+<h1>Students</h1>
+<ul>
+    @foreach (var student in Model.Students.Items)
+    {
+        <li><a href="/students/@student.Id">@student.Code · @student.Name</a></li>
+    }
+</ul>
+<nav aria-label="Student pages">
+    @if (Model.Students.Page > 0) { <a href="/students?page=@(Model.Students.Page - 1)&amp;size=@Model.Students.Size">Previous</a> }
+    @if (Model.Students.HasNext) { <a href="/students?page=@(Model.Students.Page + 1)&amp;size=@Model.Students.Size">Next</a> }
+</nav>
+@if (Model.Accounts.Count != 0)
+{
+    <h2>Create student record</h2>
+    <form method="post" action="/students">
+        @Html.AntiForgeryToken()
+        <label>Student account
+            <select name="userId" required>
+                @foreach (var account in Model.Accounts)
+                {
+                    <option value="@account.Id">@account.Username</option>
+                }
+            </select>
+        </label>
+        <label>Student code <input name="studentCode" maxlength="32" required /></label>
+        <label>Full name <input name="fullName" maxlength="120" required /></label>
+        <label>Email <input type="email" name="email" maxlength="254" /></label>
+        <label>Phone <input name="phone" maxlength="32" /></label>
+        <label>Address <input name="address" maxlength="255" /></label>
+        <button type="submit">Create record</button>
+    </form>
+}

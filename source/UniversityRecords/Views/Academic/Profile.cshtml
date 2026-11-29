@@ -1,0 +1,50 @@
+@using UniversityRecords.Data
+@model UniversityRecords.Academic.StudentView
+@{
+    ViewData["Title"] = "Student profile";
+    var registrar = User.IsInRole(RoleCodes.Registrar);
+}
+<h1>@Model.Name</h1>
+<p>@Model.Code</p>
+<nav aria-label="Student records">
+    <a href="/students/@Model.Id/enrollments">Enrollments</a>
+    <a href="/students/@Model.Id/grades">Grades</a>
+</nav>
+@if (Model.Email is not null)
+{
+    <dl>
+        <dt>Email</dt><dd>@Model.Email</dd>
+        <dt>Phone</dt><dd>@Model.Phone</dd>
+        <dt>Address</dt><dd id="student-address">@Model.Address</dd>
+    </dl>
+    <h2>@(registrar ? "Update student record" : "Update contact information")</h2>
+    <form method="post" action="/students/@Model.Id/@(registrar ? "update" : "contact")">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="version" value="@Model.Version" />
+        @if (registrar)
+        {
+            <label>Full name <input name="fullName" maxlength="120" value="@Model.Name" required /></label>
+        }
+        <label>Email <input type="email" name="email" maxlength="254" value="@Model.Email" /></label>
+        <label>Phone <input name="phone" maxlength="32" value="@Model.Phone" /></label>
+        <label>Address <input name="address" maxlength="255" value="@Model.Address" /></label>
+        <button type="submit">Save</button>
+    </form>
+}
+@if (registrar && Model.Courses.Count > 0)
+{
+    <h2>Enroll in a course</h2>
+    <form method="post" action="/enrollments">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="studentId" value="@Model.Id" />
+        <label>Course
+            <select name="courseId" required>
+                @foreach (var course in Model.Courses)
+                {
+                    <option value="@course.Id">@course.Code · @course.Title</option>
+                }
+            </select>
+        </label>
+        <button type="submit">Create enrollment</button>
+    </form>
+}

@@ -1,0 +1,15 @@
+@model UniversityRecords.Academic.StudentGrades
+@{
+    ViewData["Title"] = "Grades";
+}
+<h1>Grades</h1>
+<p><a href="/students/@Model.Id">Student profile</a></p>
+<table>
+    <thead><tr><th scope="col">Course</th><th scope="col">Score</th></tr></thead>
+    <tbody>
+        @foreach (var row in Model.Grades)
+        {
+            <tr><td>@row.CourseCode</td><td>@row.Score</td></tr>
+        }
+    </tbody>
+</table>

@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using UniversityRecords.Academic;
 using UniversityRecords.Audit;
 using UniversityRecords.Data;
 using UniversityRecords.Identity;
@@ -21,6 +22,8 @@ builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<RoleSelection>();
 builder.Services.AddScoped<AdminService>();
+builder.Services.AddScoped<AcademicReader>();
+builder.Services.AddScoped<AcademicWriter>();
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());

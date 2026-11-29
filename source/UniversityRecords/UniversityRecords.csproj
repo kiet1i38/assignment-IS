@@ -10,4 +10,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" PrivateAssets="all" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../database/seed-data.sql" Link="database/seed-data.sql" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../database/grants.sql" Link="database/grants.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

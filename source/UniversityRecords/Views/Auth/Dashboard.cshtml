@@ -18,6 +18,11 @@
     {
         <p><a href="/students">Student records</a></p>
     }
+    @if (Model == UniversityRecords.Data.RoleCodes.Auditor)
+    {
+        <p><a href="/audit/logs">Security audit</a></p>
+        <p><a href="/audit/policy">Access policy</a></p>
+    }
     @if (Model == UniversityRecords.Data.RoleCodes.Administrator)
     {
         <p><a href="/admin/users">Manage accounts</a></p>

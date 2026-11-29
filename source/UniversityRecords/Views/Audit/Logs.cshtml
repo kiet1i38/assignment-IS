@@ -1,0 +1,55 @@
+@using UniversityRecords.Audit
+@model AuditPage
+@{
+    ViewData["Title"] = "Security audit";
+}
+<h1>Security audit</h1>
+<form method="get" action="/audit/logs">
+    <label>Event
+        <select name="type">
+            <option value="">All events</option>
+            @foreach (var type in Enum.GetNames<AuditKind>())
+            {
+                <option value="@type" selected="@(Model.Type == type)">@type</option>
+            }
+        </select>
+    </label>
+    <label>Result
+        <select name="result">
+            <option value="">All results</option>
+            <option value="SUCCESS" selected="@(Model.Result == "SUCCESS")">Success</option>
+            <option value="DENIED" selected="@(Model.Result == "DENIED")">Denied</option>
+        </select>
+    </label>
+    <input type="hidden" name="size" value="@Model.Size" />
+    <button type="submit">Filter</button>
+</form>
+<div class="table-scroll">
+<table>
+    <thead><tr>
+        <th scope="col">UTC time</th><th scope="col">Actor</th><th scope="col">Role</th>
+        <th scope="col">Event</th><th scope="col">Target</th><th scope="col">Result</th>
+        <th scope="col">Detail</th><th scope="col">Request ID</th>
+    </tr></thead>
+    <tbody>
+        @foreach (var row in Model.Rows)
+        {
+            <tr><td>@row.Timestamp.ToUniversalTime().ToString("u")</td><td>@(row.Actor?.ToString() ?? "Unknown")</td>
+                <td>@row.Role</td><td>@row.Event</td><td>@row.TargetType @row.Target</td>
+                <td>@row.Result</td><td>@row.Detail</td><td>@row.RequestId</td></tr>
+        }
+    </tbody>
+</table>
+</div>
+<nav aria-label="Audit pages">
+    @if (Model.Page > 0)
+    {
+        <a asp-controller="Audit" asp-action="Logs" asp-route-page="@(Model.Page - 1)"
+           asp-route-size="@Model.Size" asp-route-type="@Model.Type" asp-route-result="@Model.Result">Previous</a>
+    }
+    @if (Model.HasNext)
+    {
+        <a asp-controller="Audit" asp-action="Logs" asp-route-page="@(Model.Page + 1)"
+           asp-route-size="@Model.Size" asp-route-type="@Model.Type" asp-route-result="@Model.Result">Next</a>
+    }
+</nav>

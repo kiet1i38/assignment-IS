@@ -365,12 +365,43 @@ def verify_grades(port):
     print("T28/T43 PASS — stale, missing and withdrawn states leave grade history intact")
 
 
+def verify_auditor(port):
+    password = fixture_password()
+    auditor = sign_in(port, "auditor", password)
+    student = sign_in(port, "studenta", password)
+    status, _, body = auditor.request("/audit/logs?type=LOGIN_SUCCESS&result=SUCCESS&size=1")
+    assert status == 200 and "LOGIN_SUCCESS" in body and "AUTHENTICATED" in body
+    assert password not in body and "password_hash" not in body
+    assert auditor.request("/audit/logs?size=101")[0] == 400
+    assert student.request("/audit/logs")[0] == 403
+    print("T14 PASS — auditor reads a filtered, bounded view of real events")
+
+    status, _, policy = auditor.request("/audit/policy")
+    assert status == 200 and "Enabled memberships" in policy and "SYSTEM_ADMINISTRATOR" in policy
+    assert auditor.request("/admin/users")[0] == 403
+    profile = fixture_id(101)
+    before = db_query(f"SELECT version, full_name FROM urs.student_profiles WHERE id = '{profile}';")
+    assert auditor.post(f"/students/{profile}/update", {
+        "fullName": "Unauthorized fixture name", "version": before.split("|")[0],
+    }, auditor.token("/audit/policy"))[0] == 403
+    assert db_query(f"SELECT version, full_name FROM urs.student_profiles WHERE id = '{profile}';") == before
+    print("T15/T35 PASS — policy is visible and academic or account writes are denied")
+
+    admin = sign_in(port, "admina", password)
+    target, _ = create_fixture_account(port, "STUDENT")
+    status, headers, _ = admin.post(f"/admin/users/{target}/roles/remove",
+        {"role": "STUDENT"}, admin.token("/admin/users"))
+    assert status == 303
+    assert_audit(headers, "ROLE_REMOVED|SUCCESS|f|f|ONCE")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=5186)
     parser.add_argument("--admin", action="store_true")
     parser.add_argument("--records", action="store_true")
     parser.add_argument("--grades", action="store_true")
+    parser.add_argument("--auditor", action="store_true")
     args = parser.parse_args()
     verify(args.port)
     if args.admin:
@@ -379,3 +410,5 @@ if __name__ == "__main__":
         verify_records(args.port)
     if args.grades:
         verify_grades(args.port)
+    if args.auditor:
+        verify_auditor(args.port)

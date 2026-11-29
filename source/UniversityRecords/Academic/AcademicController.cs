@@ -26,17 +26,17 @@ public sealed class AcademicController(AcademicReader reader, AcademicWriter wri
     public async Task<IActionResult> Students(CancellationToken cancellation, int page = 0, int size = 20) =>
         ValidPage(page, size) ? View(await reader.StudentsAsync(page, size, cancellation)) : BadRequest();
 
-    [HttpGet("/students/{id:guid}"), Authorize(Roles = Readers)]
+    [HttpGet("/students/{id:guid}"), Authorize(Roles = Readers), RecordRead("STUDENT")]
     public async Task<IActionResult> Profile(Guid id, CancellationToken cancellation) =>
         await reader.ProfileAsync(Actor, id, cancellation) is { } result
             ? View(result) : await RejectRecordAsync(id, cancellation);
 
-    [HttpGet("/students/{id:guid}/enrollments"), Authorize(Roles = Readers)]
+    [HttpGet("/students/{id:guid}/enrollments"), Authorize(Roles = Readers), RecordRead("STUDENT")]
     public async Task<IActionResult> Enrollments(Guid id, CancellationToken cancellation) =>
         await reader.EnrollmentsAsync(Actor, id, cancellation) is { } result
             ? View(result) : await RejectRecordAsync(id, cancellation);
 
-    [HttpGet("/students/{id:guid}/grades"), Authorize(Roles = Readers)]
+    [HttpGet("/students/{id:guid}/grades"), Authorize(Roles = Readers), RecordRead("STUDENT")]
     public async Task<IActionResult> Grades(Guid id, CancellationToken cancellation) =>
         await reader.GradesAsync(Actor, id, cancellation) is { } result
             ? View(result) : await RejectRecordAsync(id, cancellation);

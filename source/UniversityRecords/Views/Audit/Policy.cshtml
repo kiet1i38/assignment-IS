@@ -13,3 +13,30 @@
         }
     </tbody>
 </table>
+
+<h2>Permissions and scope</h2>
+<p>Every unlisted operation is denied. Permissions follow the active role and current record scope.</p>
+<table>
+    <thead><tr><th scope="col">Resource and operation</th><th scope="col">Student</th><th scope="col">Lecturer</th><th scope="col">Registrar</th><th scope="col">Security Auditor</th><th scope="col">System Administrator</th></tr></thead>
+    <tbody>
+        <tr><th scope="row">Read student profile</th><td>Own</td><td>Assigned roster, limited fields</td><td>Allow</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">Edit student contact information</th><td>Own, contact fields only</td><td>Deny</td><td>Allow</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">Create or update student record</th><td>Deny</td><td>Deny</td><td>Allow</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">List student records</th><td>Deny</td><td>Deny</td><td>Allow, bounded summary</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">Read enrollments</th><td>Own</td><td>Assigned course rows</td><td>Allow</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">Create enrollment or change status</th><td>Deny</td><td>Deny</td><td>Allow</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">Delete enrollment or move its student/course</th><td>Deny</td><td>Deny</td><td>Deny</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">List or read courses</th><td>Own enrolled courses</td><td>Assigned courses</td><td>Allow</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">Read course roster</th><td>Deny</td><td>Assigned course</td><td>Allow</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">Manage course or lecturer assignment</th><td>Deny</td><td>Deny</td><td>Deny</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">Read grade</th><td>Own</td><td>Assigned course rows</td><td>Allow</td><td>Deny</td><td>Deny</td></tr>
+        <tr data-operation="grade-write"><th scope="row">Create or update grade</th><td>Deny</td><td>Assigned course, active enrollment</td><td>Deny</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">Delete grade</th><td>Deny</td><td>Deny</td><td>Deny</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">List accounts and role memberships</th><td>Deny</td><td>Deny</td><td>Deny</td><td>Safe policy metadata</td><td>Allow, no hashes</td></tr>
+        <tr><th scope="row">Create or disable account</th><td>Deny</td><td>Deny</td><td>Deny</td><td>Deny</td><td>Allow, protect self and last enabled admin</td></tr>
+        <tr><th scope="row">Grant or remove role</th><td>Deny</td><td>Deny</td><td>Deny</td><td>Deny</td><td>Allow, protect self and last enabled admin</td></tr>
+        <tr><th scope="row">Read audit events and access policy</th><td>Deny</td><td>Deny</td><td>Deny</td><td>Allow, bounded safe projections</td><td>Deny</td></tr>
+        <tr><th scope="row">Change or delete audit event</th><td>Deny</td><td>Deny</td><td>Deny</td><td>Deny</td><td>Deny</td></tr>
+        <tr><th scope="row">Select own current role or log out</th><td>Allow</td><td>Allow</td><td>Allow</td><td>Allow</td><td>Allow</td></tr>
+    </tbody>
+</table>

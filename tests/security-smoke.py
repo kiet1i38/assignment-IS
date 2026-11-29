@@ -1,6 +1,8 @@
 """Repeatable live HTTP checks against the synthetic loopback application."""
 
 import argparse
+from decimal import Decimal
+import re
 from copy import copy
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -310,7 +312,10 @@ def verify_grades(port):
         status, headers, _ = grade_post(denied, first, "9.00", denied.token("/dashboard"), current_version)
         assert status == 403 and grade_snapshot(first) == after
         assert_audit(headers, "GRADE_WRITE_REJECTED|DENIED|f|f|ONCE")
-    assert "8.25" in registrar.request(f"/students/{fixture_id(101)}/grades")[2]
+    grade_status, _, grade_page = registrar.request(f"/students/{fixture_id(101)}/grades")
+    displayed = re.search(r"<tr><td>COURSE-A</td><td>([0-9]+[.,][0-9]+)</td></tr>", grade_page)
+    assert grade_status == 200 and displayed, (grade_status, "Missing COURSE-A grade row")
+    assert Decimal(displayed.group(1).replace(",", ".")) == Decimal("8.25"), displayed.group(1)
     assert grade_post(registrar, first, "9.00", registrar.token("/dashboard"))[0] == 403
     assert grade_snapshot(first) == after
     print("T08/T13/T40 PASS — student and registrar cannot write grades; registrar can read")
@@ -368,6 +373,13 @@ def verify_auditor(port):
 
     status, _, policy = auditor.request("/audit/policy")
     assert status == 200 and "Enabled memberships" in policy and "SYSTEM_ADMINISTRATOR" in policy
+    grade_policy = re.search(r'<tr data-operation="grade-write">(.*?)</tr>', policy, re.DOTALL)
+    assert grade_policy, "Missing read-only grade permissions"
+    assert re.findall(r"<td>(.*?)</td>", grade_policy.group(1)) == [
+        "Deny", "Assigned course, active enrollment", "Deny", "Deny", "Deny",
+    ], grade_policy.group(1)
+    assert all(action == "/logout" for action in re.findall(r'<form[^>]*action="([^"]+)"', policy)), \
+        "Auditor policy must expose only the shared logout form"
     assert auditor.request("/admin/users")[0] == 403
     profile = fixture_id(101)
     before = db_query(f"SELECT version, full_name FROM urs.student_profiles WHERE id = '{profile}';")
@@ -478,8 +490,22 @@ def verify_integrated(port):
     course = fixture_id(201)
     enrollment = fixture_id(301)
     admin = sign_in(port, "admina", password)
-    assert admin.request(student_grade)[0] == 403
-    print("T17 PASS — administrator-only session is denied access to an existing grade page")
+    for route, target_type, target in (
+        (f"/students/{fixture_id(101)}", "STUDENT", fixture_id(101)),
+        (f"/students/{fixture_id(101)}/enrollments", "STUDENT", fixture_id(101)),
+        (student_grade, "STUDENT", fixture_id(101)),
+        (f"/courses/{course}/roster", "COURSE", course),
+    ):
+        status, headers, _ = admin.request(route)
+        assert status == 403
+        assert_audit(headers, "RECORD_ACCESS_REJECTED|DENIED|f|f|ONCE")
+        request_id = UUID(headers["X-Request-Id"])
+        event = db_query(f"""
+            SELECT actor_user_id, active_role, target_type, target_id, detail_code
+            FROM urs.audit_logs WHERE request_id = '{request_id}';
+        """)
+        assert event == f"{fixture_id(7)}|SYSTEM_ADMINISTRATOR|{target_type}|{target}|ROLE_DENIED", event
+    print("T17 PASS — administrator-only record reads are denied and audited exactly once")
 
     multi = sign_in(port, "multi", password, "SYSTEM_ADMINISTRATOR")
     assert multi.request(student_grade)[0] == 403

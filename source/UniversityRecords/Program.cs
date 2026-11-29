@@ -53,10 +53,11 @@ builder.Services.AddAuthentication(SessionIdentity.Scheme)
                 await GradeMutationAttribute.RecordDenialAsync(context.HttpContext, StatusCodes.Status401Unauthorized);
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         };
-        options.Events.OnRedirectToAccessDenied = context =>
+        options.Events.OnRedirectToAccessDenied = async context =>
         {
+            if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<RecordReadAttribute>() is { } record)
+                await record.RecordDenialAsync(context.HttpContext);
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            return Task.CompletedTask;
         };
     });
 builder.Services.AddAuthorization(options =>

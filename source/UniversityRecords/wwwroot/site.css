@@ -1,0 +1,63 @@
+:root {
+    color-scheme: light;
+    color: #162936;
+    background: #f2f5f7;
+    font: 16px/1.55 system-ui, sans-serif;
+}
+body { margin: 0; }
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem 1.4rem;
+    padding: 0.8rem max(1.1rem, calc((100% - 70rem) / 2));
+    background: #152f42;
+    color: white;
+}
+header > a:first-child { margin-right: auto; font-weight: 700; }
+header a { color: #edf7fb; }
+header form { margin: 0; padding: 0; background: none; border: 0; }
+main { max-width: 70rem; margin: 0 auto; padding: 2.2rem 1.1rem 4rem; }
+h1, h2, h3 { line-height: 1.18; }
+h1 { margin-top: 0; font-size: clamp(1.9rem, 5vw, 2.5rem); }
+h2 { font-size: 1.2rem; }
+a { color: #00516d; font-weight: 550; text-underline-offset: 0.2em; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 3px solid #c56700;
+    outline-offset: 3px;
+}
+section, form, table, dl {
+    background: #fff;
+    border: 1px solid #d3dde3;
+    border-radius: 0.5rem;
+}
+section, form, dl { margin: 0.8rem 0; padding: 0.9rem 1rem; }
+section > :first-child { margin-top: 0; }
+label { display: block; margin: 0.55rem 0; }
+input, select, button { box-sizing: border-box; font: inherit; }
+input:not([type='checkbox']), select {
+    display: block;
+    width: min(100%, 26rem);
+    padding: 0.45rem 0.6rem;
+    border: 1px solid #8b9eab;
+    border-radius: 0.3rem;
+}
+button {
+    border: 0;
+    border-radius: 0.3rem;
+    padding: 0.45rem 0.8rem;
+    background: #0a536b;
+    color: #fff;
+    cursor: pointer;
+}
+button:hover { background: #073f52; }
+fieldset { border: 1px solid #d3dde3; margin: 0.75rem 0; }
+dt { font-weight: 650; }
+dd { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #d3dde3; text-align: start; }
+th { background: #e7eef2; }
+tbody tr:nth-child(even) { background: #f6f8f9; }
+.table-scroll { overflow-x: auto; }
+nav { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+[role='alert'] { color: #8b221d; font-weight: 700; }

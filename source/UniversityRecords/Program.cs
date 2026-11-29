@@ -73,7 +73,14 @@ builder.Services.AddHealthChecks().AddCheck<DatabaseHealth>("postgresql");
 
 var app = builder.Build();
 app.UseMiddleware<SafeResponseMiddleware>();
-app.UseStatusCodePages("text/plain; charset=utf-8", "The request returned status {0}.");
+app.UseStaticFiles();
+app.UseStatusCodePages(async status =>
+{
+    var request = status.HttpContext;
+    request.Response.ContentType = "text/plain; charset=utf-8";
+    await request.Response.WriteAsync(
+        $"The request returned status {request.Response.StatusCode}. Reference: {request.TraceIdentifier}.");
+});
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();

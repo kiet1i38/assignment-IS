@@ -2,6 +2,8 @@
 
 import argparse
 from copy import copy
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from html.parser import HTMLParser
 from http.cookiejar import CookieJar
 from pathlib import Path
@@ -395,6 +397,93 @@ def verify_auditor(port):
     assert_audit(headers, "ROLE_REMOVED|SUCCESS|f|f|ONCE")
 
 
+def verify_integrated(port):
+    password = fixture_password()
+    student_grade = f"/students/{fixture_id(101)}/grades"
+    course = fixture_id(201)
+    enrollment = fixture_id(301)
+    admin = sign_in(port, "admina", password)
+    assert admin.request(student_grade)[0] == 403
+    print("T17 PASS — administrator-only session is denied access to an existing grade page")
+
+    multi = sign_in(port, "multi", password, "SYSTEM_ADMINISTRATOR")
+    assert multi.request(student_grade)[0] == 403
+    assert multi.post("/auth/role", {"role": "LECTURER"}, multi.token("/auth/role"))[0] == 303
+    assert multi.request(student_grade)[0] == 200
+    token = multi.token(f"/courses/{course}/roster")
+    print("T23 PASS — separately assigned lecturer role gives scoped grade access")
+
+    slots = {}
+    for username in ("studenta", "lecturera", "registrar", "auditor", "admina"):
+        member = sign_in(port, username, password)
+        status, _, courses = member.request("/courses")
+        slots[username] = (status, member.request("/students")[0], courses)
+    assert slots["studenta"][:2] == (200, 403) and "COURSE-B" not in slots["studenta"][2]
+    assert slots["lecturera"][:2] == (200, 403) and "COURSE-B" not in slots["lecturera"][2]
+    assert slots["registrar"][:2] == (200, 200) and "COURSE-B" in slots["registrar"][2]
+    assert slots["auditor"][:2] == slots["admina"][:2] == (403, 403)
+    print("T47 scope PASS — course and student navigation respects all five roles")
+
+    path = f"/admin/users/{fixture_id(10)}/roles"
+    admin_token = admin.token("/admin/users")
+    initial = grade_snapshot(enrollment)
+    try:
+        assert admin.post(path + "/remove", {"role": "LECTURER"}, admin_token)[0] == 303
+        status, headers, _ = grade_post(multi, enrollment, "8.75", token, initial.split("|")[1])
+        assert status == 403 and grade_snapshot(enrollment) == initial
+        assert_audit(headers, "GRADE_WRITE_REJECTED|DENIED|f|f|ONCE")
+        assert multi.post("/auth/role", {"role": "LECTURER"}, multi.token("/auth/role"))[0] == 403
+        assert multi.post("/auth/role", {"role": "SYSTEM_ADMINISTRATOR"}, multi.token("/auth/role"))[0] == 303
+    finally:
+        assert admin.post(path + "/add", {"role": "LECTURER"}, admin_token)[0] == 303
+    print("T36 PASS — stale lecturer selection cannot write and can reselect a current role")
+
+    multi = sign_in(port, "multi", password, "LECTURER")
+    token = multi.token(f"/courses/{course}/roster")
+    initial = grade_snapshot(enrollment)
+    barrier = Barrier(2)
+
+    def competing_action(operation):
+        barrier.wait(timeout=5)
+        return operation()
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            grade_job = executor.submit(competing_action, lambda: grade_post(
+                multi, enrollment, "8.50", token, initial.split("|")[1]))
+            revoke_job = executor.submit(competing_action, lambda: admin.post(path + "/remove",
+                {"role": "LECTURER"}, admin_token))
+            grade_status, grade_headers, _ = grade_job.result()
+            revoked, revoke_headers, _ = revoke_job.result()
+        assert revoked == 303 and grade_status in (303, 403)
+        current = grade_snapshot(enrollment)
+        if grade_status == 303:
+            assert current == f"8.50|{int(initial.split('|')[1])+1}|{fixture_id(10)}"
+            grade_request = UUID(grade_headers["X-Request-Id"])
+            revoke_request = UUID(revoke_headers["X-Request-Id"])
+            assert db_query(f"""
+                SELECT grade.occurred_at <= revoke.occurred_at
+                FROM urs.audit_logs grade CROSS JOIN urs.audit_logs revoke
+                WHERE grade.request_id = '{grade_request}' AND grade.event_type = 'GRADE_UPDATED'
+                  AND revoke.request_id = '{revoke_request}' AND revoke.event_type = 'ROLE_REMOVED';
+            """) == "t"
+        else:
+            assert current == initial
+        assert grade_post(multi, enrollment, "8.75", token, current.split("|")[1])[0] == 403
+        assert grade_snapshot(enrollment) == current
+    finally:
+        assert admin.post(path + "/add", {"role": "LECTURER"}, admin_token)[0] == 303
+    print(f"T44 role race PASS — overlapping PostgreSQL requests committed a legal order (grade {grade_status})")
+
+    kinds = set(db_query("SELECT DISTINCT event_type FROM urs.audit_logs;").splitlines())
+    assert kinds == {
+        "LOGIN_SUCCESS", "LOGIN_FAILURE", "LOGOUT", "USER_CREATED", "USER_DISABLED",
+        "ROLE_ASSIGNED", "ROLE_REMOVED", "GRADE_CREATED", "GRADE_UPDATED",
+        "GRADE_WRITE_REJECTED", "RECORD_ACCESS_REJECTED",
+    }
+    print("T37 event coverage PASS — all eleven event kinds are present")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=5186)
@@ -402,6 +491,7 @@ if __name__ == "__main__":
     parser.add_argument("--records", action="store_true")
     parser.add_argument("--grades", action="store_true")
     parser.add_argument("--auditor", action="store_true")
+    parser.add_argument("--integrated", action="store_true")
     args = parser.parse_args()
     verify(args.port)
     if args.admin:
@@ -412,3 +502,5 @@ if __name__ == "__main__":
         verify_grades(args.port)
     if args.auditor:
         verify_auditor(args.port)
+    if args.integrated:
+        verify_integrated(args.port)

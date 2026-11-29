@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using UniversityRecords.Audit;
 using UniversityRecords.Data;
 using UniversityRecords.Identity;
 using UniversityRecords.Web;
@@ -16,6 +17,7 @@ var builder = WebApplication.CreateBuilder(args);
 var connection = DatabaseOptions.Connection(builder.Configuration, migrator: false);
 builder.Services.AddDbContext<RecordsDb>(options => DatabaseOptions.Configure(options, connection));
 builder.Services.AddSingleton<Passwords>();
+builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<RoleSelection>();
 builder.Services.AddControllersWithViews(options =>

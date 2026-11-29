@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using UniversityRecords.Audit;
 using UniversityRecords.Web;
 
 namespace UniversityRecords.Identity;
@@ -22,7 +23,7 @@ public sealed class RoleForm
     public string Role { get; init; } = "";
 }
 
-public sealed class AuthController(LoginService login, RoleSelection selection) : Controller
+public sealed class AuthController(LoginService login, RoleSelection selection, AuditWriter audit) : Controller
 {
     [HttpGet("/login"), AllowAnonymous]
     public IActionResult LoginPage() => View("Login");
@@ -31,11 +32,14 @@ public sealed class AuthController(LoginService login, RoleSelection selection) 
     public async Task<IActionResult> SignIn([FromForm] LoginForm form, CancellationToken cancellation)
     {
         var prior = SessionIdentity.Actor(HttpContext)?.SessionId;
-        var session = ModelState.IsValid
-            ? await login.SignInAsync(form.Username, form.Password, prior, cancellation)
-            : null;
-        if (session is null)
+        var requestId = AuditWriter.RequestId(HttpContext);
+        var attempt = ModelState.IsValid
+            ? await login.SignInAsync(form.Username, form.Password, prior, requestId, cancellation)
+            : new LoginAttempt(null, null, "INVALID_INPUT");
+        if (attempt.Session is not { } session)
         {
+            await audit.AppendOnceAsync(requestId, AuditKind.LOGIN_FAILURE, attempt.UserId, null,
+                "AUTH", attempt.UserId, attempt.Detail, cancellation);
             Response.StatusCode = StatusCodes.Status400BadRequest;
             ViewData["Failed"] = true;
             return View("Login");
@@ -65,8 +69,11 @@ public sealed class AuthController(LoginService login, RoleSelection selection) 
     [HttpPost("/logout"), FormFields]
     public async Task<IActionResult> Logout(CancellationToken cancellation)
     {
-        await selection.RevokeAsync(SessionIdentity.Actor(HttpContext)!, cancellation);
+        var actor = SessionIdentity.Actor(HttpContext)!;
+        await selection.RevokeAsync(actor, cancellation);
         await HttpContext.SignOutAsync(SessionIdentity.Scheme);
+        await audit.AppendOnceAsync(AuditWriter.RequestId(HttpContext), AuditKind.LOGOUT, actor.UserId,
+            actor.Role, "ACCOUNT", actor.UserId, "SESSION_REVOKED", cancellation);
         return FormResults.SeeOther(Response, "/login");
     }
 

@@ -5,6 +5,8 @@ from copy import copy
 from html.parser import HTMLParser
 from http.cookiejar import CookieJar
 from pathlib import Path
+import subprocess
+from uuid import UUID
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, build_opener
@@ -69,6 +71,25 @@ def fixture_password():
     raise RuntimeError("Set URS_DEMO_PASSWORD in the local .env.")
 
 
+def db_query(sql):
+    root = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        ["docker", "compose", "exec", "-T", "db", "sh", "-c",
+         'PGPASSWORD="$URS_RUNTIME_PASSWORD" exec psql --no-psqlrc -h 127.0.0.1 -U urs_runtime -d university_records -v ON_ERROR_STOP=1 -qAt'],
+        input=sql, text=True, capture_output=True, cwd=root, check=True,
+    )
+    return result.stdout.strip()
+
+
+def assert_audit(headers, expected):
+    request_id = UUID(headers["X-Request-Id"])
+    actual = db_query(f"""
+        SELECT event_type, result, (actor_user_id IS NULL), (target_id IS NULL), occurrence
+        FROM urs.audit_logs WHERE request_id = '{request_id}' ORDER BY event_type;
+    """)
+    assert actual == expected, (expected, actual)
+
+
 def verify(port):
     password = fixture_password()
     client = Client(port)
@@ -77,6 +98,7 @@ def verify(port):
 
     status, headers, _ = client.login("StudentA", password)
     assert status == 303 and headers["Location"] == "/dashboard", ("T01", status)
+    assert_audit(headers, "LOGIN_SUCCESS|SUCCESS|f|f|ONCE")
     status, _, dashboard = client.request("/dashboard")
     assert status == 200 and "STUDENT" in dashboard, ("T01 dashboard", status)
     print("T01 PASS — authenticated student dashboard")
@@ -88,11 +110,14 @@ def verify(port):
         ("unknown-fixture", password),
     ]:
         visitor = Client(port)
-        status, _, body = visitor.login(username, supplied)
+        status, headers, body = visitor.login(username, supplied)
+        missing = "t" if username == "unknown-fixture" else "f"
+        assert_audit(headers, f"LOGIN_FAILURE|DENIED|{missing}|{missing}|ONCE")
         assert status == 400 and "Sign-in failed." in body, (username, status)
         assert visitor.request("/dashboard")[0] == 302, username
         responses.append(status)
     assert responses == [400, 400, 400]
+    print("T42 PASS — one safe failure audit event for each generic response")
     print("T02/T03 PASS — wrong, disabled and unknown accounts have the same visible failure")
 
     saved = client.clone()
@@ -100,6 +125,7 @@ def verify(port):
     assert client.request("/dashboard")[0] == 200
     status, headers, _ = client.post("/logout", {}, client.token("/dashboard"))
     assert status == 303 and headers["Location"] == "/login"
+    assert_audit(headers, "LOGOUT|SUCCESS|f|f|ONCE")
     assert client.request("/dashboard")[0] == 302
     assert saved.request("/dashboard")[0] == 302
     print("T04 PASS — logout revokes the previous server session")

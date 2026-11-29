@@ -6,9 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from html.parser import HTMLParser
 from http.cookiejar import CookieJar
-from pathlib import Path
-import subprocess
 from uuid import UUID, uuid4
+
+from test_env import db_query, fixture_setting
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, build_opener
@@ -65,22 +65,7 @@ class Client:
 
 
 def fixture_password():
-    config = Path(__file__).resolve().parents[1] / ".env"
-    for line in config.read_text(encoding="utf-8-sig").splitlines():
-        key, _, value = line.partition("=")
-        if key == "URS_DEMO_PASSWORD" and value:
-            return value
-    raise RuntimeError("Set URS_DEMO_PASSWORD in the local .env.")
-
-
-def db_query(sql):
-    root = Path(__file__).resolve().parents[1]
-    result = subprocess.run(
-        ["docker", "compose", "exec", "-T", "db", "sh", "-c",
-         'PGPASSWORD="$URS_RUNTIME_PASSWORD" exec psql --no-psqlrc -h 127.0.0.1 -U urs_runtime -d university_records -v ON_ERROR_STOP=1 -qAt'],
-        input=sql, text=True, capture_output=True, cwd=root, check=True,
-    )
-    return result.stdout.strip()
+    return fixture_setting("URS_DEMO_PASSWORD")
 
 
 def assert_audit(headers, expected):

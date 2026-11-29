@@ -10,3 +10,4 @@
 /tests/TestResults/
 /tests/node_modules/
 /tests/playwright-report/
+**/__pycache__/

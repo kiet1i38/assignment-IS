@@ -1,4 +1,8 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc;
 using UniversityRecords.Data;
+using UniversityRecords.Identity;
 using UniversityRecords.Web;
 
 if (args is ["--initialize-db"])
@@ -10,11 +14,60 @@ if (args is ["--initialize-db"])
 var builder = WebApplication.CreateBuilder(args);
 var connection = DatabaseOptions.Connection(builder.Configuration, migrator: false);
 builder.Services.AddDbContext<RecordsDb>(options => DatabaseOptions.Configure(options, connection));
-builder.Services.AddControllersWithViews();
+builder.Services.AddSingleton<Passwords>();
+builder.Services.AddScoped<LoginService>();
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Filters.Add(new ForbiddenAntiforgeryFilter());
+});
+builder.Services.AddAntiforgery(options => options.Cookie.SameSite = SameSiteMode.Strict);
+builder.Services.AddAuthentication(SessionIdentity.Scheme)
+    .AddCookie(SessionIdentity.Scheme, options =>
+    {
+        options.Cookie.Name = "urs.session";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.SlidingExpiration = false;
+        options.LoginPath = "/login";
+        options.Events.OnValidatePrincipal = SessionIdentity.ValidateAsync;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            if (HttpMethods.IsGet(context.Request.Method))
+                context.Response.Redirect("/login");
+            else
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+builder.Services.AddAuthorization();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 60,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+});
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealth>("postgresql");
 
 var app = builder.Build();
 app.UseMiddleware<SafeResponseMiddleware>();
+app.UseStatusCodePages("text/plain; charset=utf-8", "The request returned status {0}.");
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 app.MapHealthChecks("/health");
 app.MapControllers();
 app.Run();

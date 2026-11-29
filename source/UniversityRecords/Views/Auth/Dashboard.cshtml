@@ -1,0 +1,9 @@
+@model string
+@{
+    ViewData["Title"] = "Dashboard";
+}
+<h1>Dashboard</h1>
+@if (Model is not null)
+{
+    <p>Active role: <strong>@Model</strong></p>
+}

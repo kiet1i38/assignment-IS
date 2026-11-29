@@ -1,0 +1,46 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using UniversityRecords.Web;
+
+namespace UniversityRecords.Identity;
+
+public sealed class LoginForm
+{
+    [Required, StringLength(64)]
+    public string Username { get; init; } = "";
+
+    [Required, StringLength(256)]
+    public string Password { get; init; } = "";
+}
+
+public sealed class AuthController(LoginService login) : Controller
+{
+    [HttpGet("/login"), AllowAnonymous]
+    public IActionResult LoginPage() => View("Login");
+
+    [HttpPost("/login"), AllowAnonymous, EnableRateLimiting("login"), FormFields("username", "password")]
+    public async Task<IActionResult> SignIn([FromForm] LoginForm form, CancellationToken cancellation)
+    {
+        var prior = SessionIdentity.Actor(HttpContext)?.SessionId;
+        var session = ModelState.IsValid
+            ? await login.SignInAsync(form.Username, form.Password, prior, cancellation)
+            : null;
+        if (session is null)
+        {
+            Response.StatusCode = StatusCodes.Status400BadRequest;
+            ViewData["Failed"] = true;
+            return View("Login");
+        }
+
+        await SessionIdentity.IssueAsync(HttpContext, session);
+        return FormResults.SeeOther(Response, "/dashboard");
+    }
+
+    [HttpGet("/dashboard"), Authorize]
+    public IActionResult Dashboard()
+    {
+        return View("Dashboard", SessionIdentity.Actor(HttpContext)?.Role);
+    }
+}

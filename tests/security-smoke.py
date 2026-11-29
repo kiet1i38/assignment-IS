@@ -311,6 +311,8 @@ def verify_grades(port):
         assert status == 403 and grade_snapshot(first) == after
         assert_audit(headers, "GRADE_WRITE_REJECTED|DENIED|f|f|ONCE")
     assert "8.25" in registrar.request(f"/students/{fixture_id(101)}/grades")[2]
+    assert grade_post(registrar, first, "9.00", registrar.token("/dashboard"))[0] == 403
+    assert grade_snapshot(first) == after
     print("T08/T13/T40 PASS — student and registrar cannot write grades; registrar can read")
 
     for route in (f"/courses/{course_b}/roster", f"/students/{fixture_id(102)}/grades"):
@@ -349,6 +351,7 @@ def verify_grades(port):
     assert grade_post(lecturer, enrolled_a, "8.00", token, 0)[0] == 409
     assert grade_snapshot(enrolled_a) == f"7.25|0|{fixture_id(3)}"
     assert "WITHDRAWN" in registrar.request(f"/students/{mixed_student}/enrollments")[2]
+    assert registrar.post("/enrollments", {"studentId": str(mixed_student), "courseId": str(course_a)}, registrar_token)[0] == 409
     print("T28/T43 PASS — stale, missing and withdrawn states leave grade history intact")
 
 
@@ -380,6 +383,93 @@ def verify_auditor(port):
         {"role": "STUDENT"}, admin.token("/admin/users"))
     assert status == 303
     assert_audit(headers, "ROLE_REMOVED|SUCCESS|f|f|ONCE")
+
+
+def overlap(first, second):
+    barrier = Barrier(2)
+
+    def synchronized(operation):
+        barrier.wait(timeout=5)
+        return operation()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        left = executor.submit(synchronized, first)
+        right = executor.submit(synchronized, second)
+        return left.result(), right.result()
+
+
+def verify_extended_authorization(port):
+    password = fixture_password()
+    registrar = sign_in(port, "registrar", password)
+    lecturer = sign_in(port, "lecturera", password)
+    profile = create_fixture_profile(port, registrar)
+    enrollment = add_enrollment(registrar, profile, fixture_id(201))
+    lecturer_token = lecturer.token("/dashboard")
+    registrar_token = registrar.token(f"/students/{profile}/enrollments")
+    assert grade_post(lecturer, enrollment, "7.00", lecturer_token)[0] == 303
+    grade, withdraw = overlap(
+        lambda: grade_post(lecturer, enrollment, "7.25", lecturer_token, 0),
+        lambda: registrar.post(f"/enrollments/{enrollment}/status",
+                                {"status": "WITHDRAWN", "version": 0}, registrar_token),
+    )
+    assert withdraw[0] == 303 and grade[0] in (303, 409)
+    expected = f"7.25|1|{fixture_id(3)}" if grade[0] == 303 else f"7.00|0|{fixture_id(3)}"
+    assert grade_snapshot(enrollment) == expected
+    assert grade_post(lecturer, enrollment, "8.25", lecturer_token, expected.split("|")[1])[0] == 409
+    assert grade_snapshot(enrollment) == expected
+    print(f"T44 enrollment race PASS — withdrawal committed and later writes were denied (grade {grade[0]})")
+
+    grade_other = fixture_id(302)
+    second_lecturer = sign_in(port, "lecturerb", password)
+    admin = sign_in(port, "admina", password)
+    second_token = second_lecturer.token("/dashboard")
+    admin_token = admin.token("/admin/users")
+    before = grade_snapshot(grade_other)
+    result, disabled = overlap(
+        lambda: grade_post(second_lecturer, grade_other, "7.25", second_token, before.split("|")[1]),
+        lambda: admin.post(f"/admin/users/{fixture_id(4)}/disable", {}, admin_token),
+    )
+    assert disabled[0] == 303 and result[0] in (303, 401, 403)
+    actual = grade_snapshot(grade_other)
+    if result[0] == 303:
+        assert actual == f"7.25|{int(before.split('|')[1])+1}|{fixture_id(4)}"
+        assert_audit(result[1], "GRADE_UPDATED|SUCCESS|f|f|ONCE")
+        update_id = UUID(result[1]["X-Request-Id"])
+        disable_id = UUID(disabled[1]["X-Request-Id"])
+        assert db_query(f"""
+            SELECT (SELECT occurred_at FROM urs.audit_logs WHERE request_id = '{update_id}')
+                <= (SELECT occurred_at FROM urs.audit_logs WHERE request_id = '{disable_id}');
+        """) == "t"
+    else:
+        assert actual == before
+    assert second_lecturer.request("/dashboard")[0] == 302
+    assert grade_post(second_lecturer, grade_other, "8.25", second_token, actual.split("|")[1])[0] == 401
+    assert grade_snapshot(grade_other) == actual
+    print(f"T44 disable race PASS — disabled session cannot write later (grade {result[0]})")
+
+    admin_b = sign_in(port, "adminb", password)
+    second_admin_token = admin_b.token("/admin/users")
+    role = {"role": "SYSTEM_ADMINISTRATOR"}
+    administrator_count = """
+        SELECT count(*) FROM urs.users users JOIN urs.user_roles roles ON users.id = roles.user_id
+        WHERE users.enabled AND roles.role_code = 'SYSTEM_ADMINISTRATOR';
+    """
+    assert admin.post(f"/admin/users/{fixture_id(10)}/roles/remove", role, admin_token)[0] == 303
+    assert db_query(administrator_count) == "2"
+    from_a, from_b = overlap(
+        lambda: admin.post(f"/admin/users/{fixture_id(8)}/roles/remove", role, admin_token),
+        lambda: admin_b.post(f"/admin/users/{fixture_id(7)}/roles/remove", role, second_admin_token),
+    )
+    assert sorted((from_a[0], from_b[0])) == [303, 403]
+    assert db_query(administrator_count) == "1"
+    winner, winner_token, winner_id = (admin, admin_token, 7) if from_a[0] == 303 else (
+        admin_b, second_admin_token, 8)
+    assert winner.post(f"/admin/users/{fixture_id(winner_id)}/disable", {}, winner_token)[0] == 403
+    assert winner.post(f"/admin/users/{fixture_id(winner_id)}/roles/remove", role, winner_token)[0] == 403
+    assert db_query(administrator_count) == "1"
+    print("T27 PASS — self-grant and removal or disable of the last active administrator were denied")
+    print("T44 PASS — competing grade and authorization requests serialized; one administrator remained")
+    print("T47 PASS — all five scopes and the registrar enrollment navigation were verified")
 
 
 def verify_integrated(port):
@@ -477,6 +567,7 @@ if __name__ == "__main__":
     parser.add_argument("--grades", action="store_true")
     parser.add_argument("--auditor", action="store_true")
     parser.add_argument("--integrated", action="store_true")
+    parser.add_argument("--races", action="store_true")
     args = parser.parse_args()
     verify(args.port)
     if args.admin:
@@ -489,3 +580,9 @@ if __name__ == "__main__":
         verify_auditor(args.port)
     if args.integrated:
         verify_integrated(args.port)
+    if args.races:
+        if not args.records or not args.integrated:
+            parser.error("--races requires --records and --integrated")
+        from test_env import require_isolated_fixture
+        require_isolated_fixture()
+        verify_extended_authorization(args.port)

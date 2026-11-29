@@ -19,7 +19,7 @@ from test_env import ROOT
 SUITES = {
     "foundation": [],
     "authentication": ["--admin"],
-    "authorization": ["--admin", "--records", "--grades", "--auditor", "--integrated"],
+    "authorization": ["--admin", "--records", "--grades", "--auditor", "--integrated", "--races"],
 }
 PROJECT = ROOT / "source" / "UniversityRecords"
 

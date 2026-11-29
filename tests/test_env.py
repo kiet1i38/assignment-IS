@@ -22,9 +22,14 @@ def compose_command():
     return command
 
 
+def require_isolated_fixture():
+    if not os.environ.get("URS_TEST_COMPOSE_PROJECT", "").startswith("assignment-is-check-"):
+        raise RuntimeError("This test requires a disposable database created by tests/run.py.")
+
+
 def db_query(sql, *, migrator=False):
-    if migrator and not os.environ.get("URS_TEST_COMPOSE_PROJECT", "").startswith("assignment-is-check-"):
-        raise RuntimeError("Migration tests require an isolated fixture database.")
+    if migrator:
+        require_isolated_fixture()
     connection = (
         'PGPASSWORD="$URS_MIGRATION_PASSWORD" exec psql --no-psqlrc -h 127.0.0.1 -U urs_migrator'
         if migrator else

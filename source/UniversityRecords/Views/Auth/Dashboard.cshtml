@@ -6,4 +6,8 @@
 @if (Model is not null)
 {
     <p>Active role: <strong>@Model</strong></p>
+    @if (Model == UniversityRecords.Data.RoleCodes.Administrator)
+    {
+        <p><a href="/admin/users">Manage accounts</a></p>
+    }
 }

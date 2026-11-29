@@ -20,6 +20,7 @@ builder.Services.AddSingleton<Passwords>();
 builder.Services.AddScoped<AuditWriter>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<RoleSelection>();
+builder.Services.AddScoped<AdminService>();
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());

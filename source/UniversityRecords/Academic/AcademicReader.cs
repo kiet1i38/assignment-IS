@@ -83,6 +83,32 @@ public sealed class AcademicReader(RecordsDb database)
         return new StudentGrades(id, rows);
     }
 
+    public async Task<CourseRoster?> RosterAsync(SessionActor actor, Guid id, CancellationToken cancellation)
+    {
+        var visible = database.Courses.Where(x => x.Id == id);
+        if (actor.Role == RoleCodes.Lecturer)
+            visible = visible.Where(x => database.CourseLecturers.Any(assignment =>
+                assignment.CourseId == x.Id && assignment.LecturerUserId == actor.UserId));
+        else if (actor.Role != RoleCodes.Registrar)
+            return null;
+
+        var course = await visible.Select(x => new CourseRow(x.Id, x.CourseCode, x.Title))
+            .SingleOrDefaultAsync(cancellation);
+        if (course is null)
+            return null;
+
+        var rows = await (from enrollment in database.Enrollments
+                          join student in database.Students on enrollment.StudentId equals student.Id
+                          join grade in database.Grades on enrollment.Id equals grade.EnrollmentId into grades
+                          from grade in grades.DefaultIfEmpty()
+                          where enrollment.CourseId == id
+                          orderby student.StudentCode
+                          select new RosterRow(student.Id, student.StudentCode, student.FullName, enrollment.Id,
+                              enrollment.Status, grade == null ? null : grade.Score, grade == null ? null : grade.Version))
+                         .ToListAsync(cancellation);
+        return new CourseRoster(course, rows);
+    }
+
     private IQueryable<StudentProfile> VisibleStudents(SessionActor actor) => actor.Role switch
     {
         RoleCodes.Student => database.Students.Where(x => x.UserId == actor.UserId),

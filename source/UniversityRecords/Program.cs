@@ -24,6 +24,7 @@ builder.Services.AddScoped<RoleSelection>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddScoped<AcademicReader>();
 builder.Services.AddScoped<AcademicWriter>();
+builder.Services.AddScoped<GradeService>();
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());

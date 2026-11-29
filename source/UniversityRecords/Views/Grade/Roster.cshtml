@@ -1,0 +1,28 @@
+@using UniversityRecords.Data
+@using System.Globalization
+@model UniversityRecords.Academic.CourseRoster
+@{
+    ViewData["Title"] = "Course roster";
+}
+<h1>@Model.Course.Code · @Model.Course.Title</h1>
+<p><a href="/courses">Back to courses</a></p>
+@foreach (var row in Model.Students)
+{
+    <section>
+        <h2><a href="/students/@row.StudentId">@row.Code · @row.Name</a></h2>
+        <p>@row.Status · Score @(row.Score?.ToString(CultureInfo.InvariantCulture) ?? "Pending")</p>
+        @if (User.IsInRole(RoleCodes.Lecturer) && row.Status == Enrollment.Active)
+        {
+            var action = row.Score.HasValue ? "update" : "create";
+            <form method="post" action="/enrollments/@row.EnrollmentId/grade/@action">
+                @Html.AntiForgeryToken()
+                @if (row.Version is long version)
+                {
+                    <input type="hidden" name="version" value="@version" />
+                }
+                <label>Score for @row.Name <input name="score" inputmode="decimal" value="@row.Score?.ToString(CultureInfo.InvariantCulture)" required /></label>
+                <button type="submit">Save grade</button>
+            </form>
+        }
+    </section>
+}

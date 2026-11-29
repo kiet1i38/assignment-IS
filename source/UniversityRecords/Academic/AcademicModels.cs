@@ -3,6 +3,9 @@ using System.ComponentModel.DataAnnotations;
 namespace UniversityRecords.Academic;
 
 public sealed record CourseRow(Guid Id, string Code, string Title);
+public sealed record RosterRow(Guid StudentId, string Code, string Name, Guid EnrollmentId,
+    string Status, decimal? Score, long? Version);
+public sealed record CourseRoster(CourseRow Course, IReadOnlyList<RosterRow> Students);
 public sealed record StudentRow(Guid Id, string Code, string Name);
 public sealed record StudentView(Guid Id, string Code, string Name, string? Email, string? Phone,
     string? Address, long Version, IReadOnlyList<CourseRow> Courses);

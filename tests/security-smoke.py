@@ -85,7 +85,7 @@ def assert_audit(headers, expected):
     request_id = UUID(headers["X-Request-Id"])
     actual = db_query(f"""
         SELECT event_type, result, (actor_user_id IS NULL), (target_id IS NULL), occurrence
-        FROM urs.audit_logs WHERE request_id = '{request_id}' ORDER BY event_type;
+        FROM urs.audit_logs WHERE request_id = '{request_id}' ORDER BY event_type, occurrence;
     """)
     assert actual == expected, (expected, actual)
 
@@ -264,14 +264,118 @@ def verify_records(port):
     print("T12/T34 PASS — registrar creates and updates a student, then adds a unique enrollment")
 
 
+def grade_snapshot(enrollment):
+    return db_query(f"SELECT score, version, updated_by FROM urs.grades WHERE enrollment_id = '{enrollment}';")
+
+
+def create_fixture_profile(port, registrar):
+    user_id, _ = create_fixture_account(port, "STUDENT")
+    token = registrar.token("/students")
+    status, headers, _ = registrar.post("/students", {
+        "userId": str(user_id), "studentCode": "T" + uuid4().hex[:20], "fullName": "Synthetic Mixed Student",
+    }, token)
+    assert status == 303
+    return UUID(headers["Location"].rsplit("/", 1)[1])
+
+
+def add_enrollment(registrar, profile, course):
+    status, _, _ = registrar.post("/enrollments", {"studentId": str(profile), "courseId": str(course)},
+                                   registrar.token(f"/students/{profile}"))
+    assert status == 303
+    return UUID(db_query(f"SELECT id FROM urs.enrollments WHERE student_id = '{profile}' AND course_id = '{course}';"))
+
+
+def grade_post(client, enrollment, score, token, version=None):
+    fields = {"score": score}
+    action = "create" if version is None else "update"
+    if version is not None:
+        fields["version"] = version
+    return client.post(f"/enrollments/{enrollment}/grade/{action}", fields, token)
+
+
+def verify_grades(port):
+    password = fixture_password()
+    lecturer = sign_in(port, "lecturera", password)
+    registrar = sign_in(port, "registrar", password)
+    student = sign_in(port, "studenta", password)
+    course_a, course_b = fixture_id(201), fixture_id(202)
+    first, other = fixture_id(301), fixture_id(302)
+    allowed = lecturer.request(f"/courses/{course_a}/roster")
+    assert allowed[0] == 200 and "Synthetic Student A" in allowed[2] and "Synthetic Student B" not in allowed[2]
+    print("T09 PASS — lecturer sees the assigned roster")
+    token = lecturer.token(f"/courses/{course_a}/roster")
+    before = grade_snapshot(first).split("|")
+    status, headers, _ = grade_post(lecturer, first, "8.25", token, before[1])
+    assert status == 303
+    assert_audit(headers, "GRADE_UPDATED|SUCCESS|f|f|ONCE")
+    after = grade_snapshot(first)
+    assert after == f"8.25|{int(before[1])+1}|{fixture_id(3)}"
+    print("T10 PASS — scoped grade and audit committed")
+
+    foreign = grade_snapshot(other)
+    status, headers, body = grade_post(lecturer, other, "1.00", token, foreign.split("|")[1])
+    assert status == 404 and "COURSE-B" not in body and grade_snapshot(other) == foreign
+    assert_audit(headers, "GRADE_WRITE_REJECTED|DENIED|f|f|ONCE\nRECORD_ACCESS_REJECTED|DENIED|f|f|ONCE")
+    print("T11 PASS — foreign-course grade denied with unchanged database row")
+
+    current_version = after.split("|")[1]
+    for denied in (student, registrar):
+        status, headers, _ = grade_post(denied, first, "9.00", denied.token("/dashboard"), current_version)
+        assert status == 403 and grade_snapshot(first) == after
+        assert_audit(headers, "GRADE_WRITE_REJECTED|DENIED|f|f|ONCE")
+    assert "8.25" in registrar.request(f"/students/{fixture_id(101)}/grades")[2]
+    print("T08/T13/T40 PASS — student and registrar cannot write grades; registrar can read")
+
+    for route in (f"/courses/{course_b}/roster", f"/students/{fixture_id(102)}/grades"):
+        status, headers, _ = lecturer.request(route)
+        assert status == 404
+        assert_audit(headers, "RECORD_ACCESS_REJECTED|DENIED|f|f|ONCE")
+    print("T41 PASS — foreign course roster and exclusive student are denied")
+
+    mixed_student = create_fixture_profile(port, registrar)
+    enrolled_a = add_enrollment(registrar, mixed_student, course_a)
+    enrolled_b = add_enrollment(registrar, mixed_student, course_b)
+    status, headers, _ = grade_post(lecturer, enrolled_a, "7.25", token)
+    assert status == 303
+    assert_audit(headers, "GRADE_CREATED|SUCCESS|f|f|ONCE")
+    assert grade_post(lecturer, enrolled_a, "7.25", token)[0] == 409
+    assert grade_snapshot(enrolled_a) == f"7.25|0|{fixture_id(3)}"
+    print("T38 PASS — assigned lecturer creates exactly one grade")
+
+    lecturer_b = sign_in(port, "lecturerb", password)
+    assert grade_post(lecturer_b, enrolled_b, "9.75", lecturer_b.token("/dashboard"))[0] == 303
+    for suffix in ("enrollments", "grades"):
+        status, _, body = lecturer.request(f"/students/{mixed_student}/{suffix}")
+        assert status == 200 and "COURSE-A" in body and "COURSE-B" not in body and "9.75" not in body
+    mixed_foreign = grade_snapshot(enrolled_b)
+    assert grade_post(lecturer, enrolled_b, "2.00", token, 0)[0] == 404
+    assert grade_snapshot(enrolled_b) == mixed_foreign
+    print("T48 PASS — mixed-course rows are filtered independently")
+
+    assert grade_post(lecturer, enrolled_a, "8.00", token, 4)[0] == 409
+    assert grade_post(lecturer, uuid4(), "8.00", token, 0)[0] == 404
+    status_route = f"/enrollments/{enrolled_a}/status"
+    registrar_token = registrar.token(f"/students/{mixed_student}/enrollments")
+    assert registrar.post(status_route, {"status": "WITHDRAWN", "version": 0}, registrar_token)[0] == 303
+    assert registrar.post(status_route, {"status": "ACTIVE", "version": 0}, registrar_token)[0] == 409
+    assert registrar.post(status_route, {"status": "ACTIVE", "version": 1, "courseId": str(course_b)}, registrar_token)[0] == 400
+    assert grade_post(lecturer, enrolled_a, "8.00", token, 0)[0] == 409
+    assert grade_snapshot(enrolled_a) == f"7.25|0|{fixture_id(3)}"
+    assert "WITHDRAWN" in registrar.request(f"/students/{mixed_student}/enrollments")[2]
+    print("T28/T43 PASS — stale, missing and withdrawn states leave grade history intact")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=5186)
     parser.add_argument("--admin", action="store_true")
     parser.add_argument("--records", action="store_true")
+    parser.add_argument("--grades", action="store_true")
     args = parser.parse_args()
     verify(args.port)
     if args.admin:
         verify_admin(args.port)
     if args.records:
         verify_records(args.port)
+    if args.grades:
+        verify_grades(args.port)

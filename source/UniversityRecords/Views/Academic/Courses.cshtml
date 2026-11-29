@@ -1,3 +1,4 @@
+@using UniversityRecords.Data
 @model UniversityRecords.Academic.SelectionPage<UniversityRecords.Academic.CourseRow>
 @{
     ViewData["Title"] = "Courses";
@@ -7,7 +8,14 @@
     @foreach (var course in Model.Items)
     {
         <li>
-            <strong>@course.Code</strong> @course.Title
+            @if (User.IsInRole(RoleCodes.Lecturer) || User.IsInRole(RoleCodes.Registrar))
+            {
+                <a href="/courses/@course.Id/roster">@course.Code · @course.Title</a>
+            }
+            else
+            {
+                <strong>@course.Code</strong> @course.Title
+            }
         </li>
     }
 </ul>

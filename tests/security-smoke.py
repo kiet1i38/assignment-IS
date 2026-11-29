@@ -559,6 +559,137 @@ def verify_integrated(port):
     print("T37 event coverage PASS — all eleven event kinds are present")
 
 
+def verify_input_and_audit(port):
+    from test_env import require_isolated_fixture
+    require_isolated_fixture()
+
+    password = fixture_password()
+    probe = Client(port)
+    status, _, body = probe.login("quoted'name", password)
+    assert status == 400 and "Sign-in failed." in body and "Postgres" not in body
+    assert probe.request("/dashboard")[0] == 302 and probe.request("/health")[0] == 200
+    print("T18 PASS — quote-containing input did not authenticate or expose a database error")
+
+    lecturer = sign_in(port, "lecturera", password)
+    student = sign_in(port, "studenta", password)
+    auditor = sign_in(port, "auditor", password)
+    enrollment = fixture_id(301)
+    before = grade_snapshot(enrollment)
+    version = before.split("|")[1]
+    lecturer_token = lecturer.token("/dashboard")
+    status, headers, _ = grade_post(student, enrollment, "8.00", student.token("/dashboard"), version)
+    assert status == 403 and grade_snapshot(enrollment) == before
+    assert_audit(headers, "GRADE_WRITE_REJECTED|DENIED|f|f|ONCE")
+    audit_page = auditor.request("/audit/logs?type=GRADE_WRITE_REJECTED&result=DENIED")
+    assert audit_page[0] == 200 and headers["X-Request-Id"] in audit_page[2] and password not in audit_page[2]
+    print("T20 PASS — rejected grade write appears in the Auditor view with unchanged grade")
+
+    for score in ("-1", "10.01", "7.001", "not-a-score"):
+        status, headers, _ = grade_post(lecturer, enrollment, score, lecturer_token, version)
+        assert status == 400 and grade_snapshot(enrollment) == before, score
+        assert_audit(headers, "GRADE_WRITE_REJECTED|DENIED|f|f|ONCE")
+    route = f"/enrollments/{enrollment}/grade/update"
+    assert lecturer.post(route, {"score": "8.00", "version": version, "updatedBy": str(fixture_id(7))},
+                         lecturer_token)[0] == 400
+    assert grade_snapshot(enrollment) == before
+    print("T21 PASS — the score range, decimal scale and allowlisted fields are enforced")
+
+    for form in ({"score": "8.00", "version": version},
+                 {"score": "8.00", "version": version, "__RequestVerificationToken": "invalid"}):
+        status, headers, _ = lecturer.request(route, form)
+        assert status == 403 and grade_snapshot(enrollment) == before
+        assert_audit(headers, "GRADE_WRITE_REJECTED|DENIED|f|f|ONCE")
+    print("T25 PASS — valid authenticated writes require a valid antiforgery token")
+
+    audit_count = db_query("SELECT count(*) FROM urs.audit_logs;")
+    db_query("""
+        DO $$ BEGIN
+            BEGIN
+                UPDATE urs.audit_logs SET detail_code = detail_code WHERE false;
+                RAISE EXCEPTION 'Unexpected runtime audit UPDATE privilege';
+            EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+            BEGIN
+                DELETE FROM urs.audit_logs WHERE false;
+                RAISE EXCEPTION 'Unexpected runtime audit DELETE privilege';
+            EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+            BEGIN
+                TRUNCATE TABLE urs.audit_logs;
+                RAISE EXCEPTION 'Unexpected runtime audit TRUNCATE privilege';
+            EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+        END $$;
+    """)
+    assert db_query("SELECT count(*) FROM urs.audit_logs;") == audit_count
+    print("T22 PASS — PostgreSQL denied real UPDATE, DELETE and TRUNCATE commands")
+
+    db_query("""
+        DO $$ BEGIN
+            BEGIN
+                CREATE TABLE urs.privilege_test_marker (id integer);
+                RAISE EXCEPTION 'Unexpected runtime DDL privilege';
+            EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+            BEGIN
+                DELETE FROM urs.grades WHERE false;
+                RAISE EXCEPTION 'Unexpected runtime grade DELETE privilege';
+            EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+        END $$;
+    """)
+    status, _, response = lecturer.post(route, {"score": "bad", "version": version}, lecturer_token)
+    assert status == 400 and "Reference:" in response
+    assert all(value not in response for value in ("SELECT ", "stack trace", "Password=", password))
+    print("T30 PASS — runtime DDL and grade delete were denied, and validation errors expose only a reference")
+
+    db_query("""
+        CREATE FUNCTION urs.reject_fixture_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            RAISE EXCEPTION 'Deliberate rollback fixture';
+        END;
+        $$;
+        CREATE CONSTRAINT TRIGGER reject_fixture_audit
+        AFTER INSERT ON urs.audit_logs
+        DEFERRABLE INITIALLY DEFERRED
+        FOR EACH ROW WHEN (NEW.event_type = 'GRADE_UPDATED')
+        EXECUTE FUNCTION urs.reject_fixture_audit();
+    """, migrator=True)
+    try:
+        status, headers, response = grade_post(lecturer, enrollment, "3.75", lecturer_token, version)
+        assert status == 500 and "Reference:" in response and "Deliberate rollback fixture" not in response
+        assert grade_snapshot(enrollment) == before
+        request = UUID(headers["X-Request-Id"])
+        assert db_query(f"SELECT count(*) FROM urs.audit_logs WHERE request_id = '{request}';") == "0"
+    finally:
+        db_query("""
+            DROP TRIGGER reject_fixture_audit ON urs.audit_logs;
+            DROP FUNCTION urs.reject_fixture_audit();
+        """, migrator=True)
+    print("T31 PASS — a deferred audit failure rolled back the grade transaction")
+
+    audit_summary = db_query("""
+        SELECT count(DISTINCT event_type),
+               count(*) FILTER (WHERE detail_code !~ '^[A-Z0-9_]+$' OR occurred_at IS NULL OR result IS NULL),
+               count(*) FILTER (WHERE event_type = 'LOGIN_FAILURE' AND actor_user_id IS NULL AND target_id IS NULL)
+        FROM urs.audit_logs;
+    """).split("|")
+    assert audit_summary[0:2] == ["11", "0"] and int(audit_summary[2]) > 0
+    result = db_query("""
+        BEGIN;
+        WITH original AS (
+            SELECT * FROM urs.audit_logs WHERE event_type = 'LOGIN_FAILURE' AND actor_user_id IS NULL
+            ORDER BY occurred_at DESC LIMIT 1
+        ), duplicate AS (
+            INSERT INTO urs.audit_logs
+              (id, occurred_at, actor_user_id, active_role, event_type, target_type, target_id,
+               result, detail_code, request_id, occurrence)
+            SELECT gen_random_uuid(), now(), actor_user_id, active_role, event_type, target_type,
+                   target_id, result, 'SECOND_REPORT', request_id, occurrence FROM original
+            ON CONFLICT (request_id,event_type,occurrence) DO NOTHING RETURNING id
+        )
+        SELECT count(*) FROM duplicate;
+        ROLLBACK;
+    """)
+    assert result == "0"
+    print("T37 PASS — eleven kinds, safe fields, null target deduplication and exact per-request event counts")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=5186)
@@ -568,6 +699,7 @@ if __name__ == "__main__":
     parser.add_argument("--auditor", action="store_true")
     parser.add_argument("--integrated", action="store_true")
     parser.add_argument("--races", action="store_true")
+    parser.add_argument("--inputs", action="store_true")
     args = parser.parse_args()
     verify(args.port)
     if args.admin:
@@ -586,3 +718,5 @@ if __name__ == "__main__":
         from test_env import require_isolated_fixture
         require_isolated_fixture()
         verify_extended_authorization(args.port)
+    if args.inputs:
+        verify_input_and_audit(args.port)

@@ -8,6 +8,8 @@ Install the project SDK, Docker Compose and Python. Start Docker Desktop and run
 python tests/run.py --suite foundation
 python tests/run.py --suite authentication
 python tests/run.py --suite authorization
+python tests/run.py --suite inputs
+python tests/run.py --suite all
 ```
 
 Each run builds the locked project and creates a new localhost-only PostgreSQL database with generated secrets. The runner applies migrations, seeds accounts and starts the app as the limited runtime database user. It cleans up the application process, container, volume and temporary credentials for that run.

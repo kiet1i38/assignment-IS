@@ -1,0 +1,14 @@
+Phase 4.4 — Input and audit verification
+Application source revision 1d9e79d433f0a546322e014262d54193d65d9868
+Command: python tests/run.py --suite inputs
+Exit: 0
+
+T18 PASS — quote-containing input did not authenticate or expose a database error
+T20 PASS — rejected grade write appears in the Auditor view with unchanged grade
+T21 PASS — the score range, decimal scale and allowlisted fields are enforced
+T25 PASS — valid authenticated writes require a valid antiforgery token
+T22 PASS — PostgreSQL denied real UPDATE, DELETE and TRUNCATE commands
+T30 PASS — runtime DDL and grade delete were denied, and validation errors expose only a reference
+T31 PASS — a deferred audit failure rolled back the grade transaction
+T37 PASS — eleven kinds, safe fields, null target deduplication and exact per-request event counts
+T19/T29 PASS — literal markup persisted, rendered as text and produced no script element in Chromium

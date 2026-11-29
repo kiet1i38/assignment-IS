@@ -20,6 +20,8 @@ SUITES = {
     "foundation": [],
     "authentication": ["--admin"],
     "authorization": ["--admin", "--records", "--grades", "--auditor", "--integrated", "--races"],
+    "inputs": ["--admin", "--records", "--grades", "--auditor", "--integrated", "--inputs"],
+    "all": ["--admin", "--records", "--grades", "--auditor", "--integrated", "--races", "--inputs"],
 }
 PROJECT = ROOT / "source" / "UniversityRecords"
 
@@ -87,6 +89,9 @@ def verify(dotnet, suite):
                         wait_for_app(process, app_port)
                         command = [sys.executable, str(ROOT / "tests/security-smoke.py"), "--port", str(app_port)]
                         run(command + SUITES[suite], environment=fixture_env)
+                        if suite in {"inputs", "all"}:
+                            run([sys.executable, str(ROOT / "tests/browser-smoke.py"), "--port", str(app_port)],
+                                environment=fixture_env)
                     finally:
                         if process.poll() is None:
                             process.terminate()

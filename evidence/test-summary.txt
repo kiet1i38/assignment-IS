@@ -1,8 +1,10 @@
 University Records System — isolated full-suite verification
-Tested revision 1e2b36458bb9ea72fabe5209e58da3cc32e216bf
+Tested revision a205c87310b86324a0cb82445a83852f957de32d
 Command: python tests/run.py --suite all
 PostgreSQL 16 image pinned by digest; synthetic data; actual Chromium rendering.
-Result: 48 PASS, 0 FAIL, 0 NOT RUN.
+Result: 48 PASS, 0 FAIL, 0 NOT RUN in each run.
+Locales: C.UTF-8 and en_US.UTF-8. Per-case observations below come from the C.UTF-8 run.
+Docker Compose used the locally cached image at the pinned digest with --pull never.
 
 Category counts: Audit 4, Auth 8, Authorization 30, Database/security 1, Injection/input 5
 
@@ -22,7 +24,7 @@ T13 PASS — student and registrar cannot write grades; registrar can read
 T14 PASS — auditor reads a filtered, bounded view of real events
 T15 PASS — policy is visible and academic or account writes are denied
 T16 PASS — role assignment changed PostgreSQL and recorded audit
-T17 PASS — administrator-only session is denied access to an existing grade page
+T17 PASS — administrator-only record reads are denied and audited exactly once
 T18 PASS — quote-containing input did not authenticate or expose a database error
 T19 PASS — literal markup persisted, rendered as text and produced no script element in Chromium
 T20 PASS — authenticated denial and unauthenticated challenge each record one safe event

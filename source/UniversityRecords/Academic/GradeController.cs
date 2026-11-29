@@ -19,7 +19,7 @@ public sealed class GradeController(GradeService grades, AcademicReader records,
 {
     private SessionActor Actor => SessionIdentity.Actor(HttpContext)!;
 
-    [HttpGet("/courses/{id:guid}/roster"), Authorize(Roles = RoleCodes.Lecturer + "," + RoleCodes.Registrar)]
+    [HttpGet("/courses/{id:guid}/roster"), Authorize(Roles = RoleCodes.Lecturer + "," + RoleCodes.Registrar), RecordRead("COURSE")]
     public async Task<IActionResult> Roster(Guid id, CancellationToken cancellation)
     {
         var course = await records.RosterAsync(Actor, id, cancellation);

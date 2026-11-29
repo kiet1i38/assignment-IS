@@ -1,5 +1,5 @@
 University Records System — isolated full-suite verification
-Tested revision b063a6439ac51ae06d7563e93ed7da1d9e3618f1
+Tested revision 1e2b36458bb9ea72fabe5209e58da3cc32e216bf
 Command: python tests/run.py --suite all
 PostgreSQL 16 image pinned by digest; synthetic data; actual Chromium rendering.
 Result: 48 PASS, 0 FAIL, 0 NOT RUN.
@@ -25,7 +25,7 @@ T16 PASS — role assignment changed PostgreSQL and recorded audit
 T17 PASS — administrator-only session is denied access to an existing grade page
 T18 PASS — quote-containing input did not authenticate or expose a database error
 T19 PASS — literal markup persisted, rendered as text and produced no script element in Chromium
-T20 PASS — rejected grade write appears in the Auditor view with unchanged grade
+T20 PASS — authenticated denial and unauthenticated challenge each record one safe event
 T21 PASS — the score range, decimal scale and allowlisted fields are enforced
 T22 PASS — PostgreSQL denied real UPDATE, DELETE and TRUNCATE commands
 T23 PASS — separately assigned lecturer role gives scoped grade access
@@ -41,7 +41,7 @@ T32 PASS — allowlisted contact fields update and overposting fails
 T33 PASS — allowlisted contact fields update and overposting fails
 T34 PASS — registrar creates and updates a student, then adds a unique enrollment
 T35 PASS — policy is visible and academic or account writes are denied
-T36 PASS — stale lecturer selection cannot write and can reselect a current role
+T36 PASS — revocation clears active selection and re-grant requires a new selection
 T37 PASS — eleven kinds, safe fields, null target deduplication and exact per-request event counts
 T38 PASS — assigned lecturer creates exactly one grade
 T39 PASS — disabling revoked the stored session and blocked sign-in

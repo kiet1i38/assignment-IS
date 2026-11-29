@@ -14,7 +14,7 @@
 | audit_logs | UUID primary key, event fields, unique request, event type and occurrence |
 | policy_guard | singleton row for serializing last-admin checks |
 
-The actor joins an account to current role membership. A role switch replaces the session reference. The database stores identity, selected role and expiry. The protected cookie contains a session reference. Each request validates it against the database. It is safe to remove expired or disabled-user sessions.
+The actor joins an account to current role membership. A role switch replaces the session reference. The database stores identity, selected role and expiry. The protected cookie contains a session reference. Each request validates it against the database. Removing a role clears the selected role in affected sessions as part of the removal transaction. It is safe to remove expired or disabled-user sessions.
 
 A student profile belongs to an account. Enrollment links a profile and a course. Lecturer assignment links a user and a course. Grade has one owner enrollment and retains the updating user as historical metadata. Role changes preserve audit actor references.
 
@@ -26,7 +26,7 @@ The account, role and grade services write success events in the same transactio
 
 ## Database grants
 
-The migration identity owns schema and grants. Runtime receives schema usage, reads needed by application queries, and writes only for supported operations. It receives audit INSERT and SELECT, membership DELETE and session DELETE. It receives no academic DELETE or DDL privileges. Grant UPDATE on at least one allowed column of each row-locked table. Explicitly lock only that table when a query joins reference tables.
+The migration identity owns schema and grants. Runtime receives schema usage, reads needed by application queries, and writes only for supported operations. It receives audit INSERT and SELECT, membership DELETE, session DELETE and UPDATE of the session active-role column. It receives no academic DELETE or DDL privileges. Grant UPDATE on at least one allowed column of each row-locked table. Explicitly lock only that table when a query joins reference tables.
 
 The shared runtime identity can access application tables. Application policies enforce student and course boundaries. Grade bounds, uniqueness, versioning and foreign keys provide database enforcement of relational invariants.
 

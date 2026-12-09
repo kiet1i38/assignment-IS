@@ -2,18 +2,21 @@
 @{
     ViewData["Title"] = "Grades";
 }
-<h1>Grades</h1>
-<p><a href="/students/@Model.Id">Student profile</a></p>
+<a class="back-link" href="/students/@Model.Id">← Student profile</a>
+<div class="page-heading"><div><h1>Grades</h1><p>Recorded scores on a 0–10 scale.</p></div></div>
 @if (Model.Grades.Count == 0)
 {
     <p class="empty-state">No grades are available in this record.</p>
 }
-<table>
-    <thead><tr><th scope="col">Course</th><th scope="col">Score</th></tr></thead>
-    <tbody>
-        @foreach (var row in Model.Grades)
-        {
-            <tr><td>@row.CourseCode</td><td>@row.Score</td></tr>
-        }
-    </tbody>
-</table>
+else
+{
+    <table class="data-table grade-table">
+        <thead><tr><th scope="col">Course</th><th scope="col">Score / 10</th></tr></thead>
+        <tbody>
+            @foreach (var row in Model.Grades)
+            {
+                <tr><td>@row.CourseCode</td><td>@row.Score</td></tr>
+            }
+        </tbody>
+    </table>
+}

@@ -1,31 +1,45 @@
 @using UniversityRecords.Data
 @model bool
 @{
-    var links = new List<(string Path, string Label, string Description)>();
+    var links = new List<(string Path, string NavLabel, string ActionLabel, string Description)>();
     if (User.IsInRole(RoleCodes.Student))
-        links.Add(("/students/me", "My student record", "View your profile, enrollments, and grades."));
-    if (User.IsInRole(RoleCodes.Student) || User.IsInRole(RoleCodes.Lecturer) || User.IsInRole(RoleCodes.Registrar))
-        links.Add(("/courses", "Courses", "Browse the courses available to your role."));
+    {
+        links.Add(("/students/me", "Student record", "My student record", "Contact details, enrollments, and grades"));
+        links.Add(("/courses", "Courses", "Enrolled courses", "Courses on your record"));
+    }
+    if (User.IsInRole(RoleCodes.Lecturer))
+        links.Add(("/courses", "Courses", "Assigned classes", "Class rosters and grade entry"));
     if (User.IsInRole(RoleCodes.Registrar))
-        links.Add(("/students", "Student records", "Find a student or create a record."));
+    {
+        links.Add(("/students", "Students", "Student records", "Student directory and registration"));
+        links.Add(("/courses", "Courses", "Course directory", "Courses and their student rosters"));
+    }
     if (User.IsInRole(RoleCodes.Auditor))
     {
-        links.Add(("/audit/logs", "Security audit", "Review sign-ins, changes, and rejected requests."));
-        links.Add(("/audit/policy", "Access policy", "Check what each role can do."));
+        links.Add(("/audit/logs", "Audit log", "Security audit", "Sign-ins, changes, and denied requests"));
+        links.Add(("/audit/policy", "Permissions", "Access policy", "Permissions and role memberships"));
     }
     if (User.IsInRole(RoleCodes.Administrator))
-        links.Add(("/admin/users", "Manage accounts", "Create accounts and review role assignments."));
+        links.Add(("/admin/users", "Accounts", "Manage accounts", "Account status and role assignments"));
+    var requestPath = Context.Request.Path;
 }
 @if (links.Count > 0)
 {
-    <nav class="workspace-links @(Model ? "workspace-actions" : "")" aria-label="Workspace tools">
+    <nav class="workspace-links @(Model ? "workspace-actions" : "")" aria-label="@(Model ? "Workspace tools" : "Records and tools")">
         @foreach (var link in links)
         {
-            <a href="@link.Path" aria-current="@(Context.Request.Path == link.Path ? "page" : null)">
-                <span>@link.Label</span>
+            var active = requestPath.StartsWithSegments(link.Path) ||
+                (link.Path == "/students/me" && requestPath.StartsWithSegments("/students"));
+            <a href="@link.Path" aria-current="@(active ? "page" : null)">
+                @if (!Model)
+                {
+                    <span class="nav-record" aria-hidden="true"></span>
+                }
+                <span>@(Model ? link.ActionLabel : link.NavLabel)</span>
                 @if (Model)
                 {
                     <small>@link.Description</small>
+                    <span class="link-arrow" aria-hidden="true">→</span>
                 }
             </a>
         }

@@ -2,11 +2,24 @@
 @{
     ViewData["Title"] = "Students";
 }
-<h1>Students</h1>
+<div class="page-heading">
+    <div>
+        <h1>Student directory</h1>
+        <p>Open a student record to review their details, enrollments, and grades.</p>
+    </div>
+    @if (Model.Accounts.Count != 0)
+    {
+        <a class="button-link" href="#create-record">Create student record</a>
+    }
+</div>
+@if (Model.Students.Items.Count == 0)
+{
+    <p class="empty-state">No student records are listed on this page.</p>
+}
 <ul class="record-list">
     @foreach (var student in Model.Students.Items)
     {
-        <li><a href="/students/@student.Id">@student.Code · @student.Name</a></li>
+        <li><a href="/students/@student.Id"><span class="record-code">@student.Code</span><span>@student.Name</span><span class="record-arrow" aria-hidden="true">→</span></a></li>
     }
 </ul>
 <nav aria-label="Student pages">
@@ -15,8 +28,8 @@
 </nav>
 @if (Model.Accounts.Count != 0)
 {
-    <h2>Create student record</h2>
-    <form method="post" action="/students">
+    <h2 id="create-record">Create student record</h2>
+    <form class="panel form-panel" method="post" action="/students">
         @Html.AntiForgeryToken()
         <label>Student account
             <select name="userId" required>

@@ -1,7 +1,28 @@
+@using UniversityRecords.Data
 @model string
 @{
     ViewData["Title"] = "Dashboard";
+    var (heading, guidance) = Model switch
+    {
+        RoleCodes.Student => ("Student workspace", "Open your record to view grades, check enrollments, or update your contact details."),
+        RoleCodes.Lecturer => ("Lecturer workspace", "Start with an assigned course to see its roster and enter grades."),
+        RoleCodes.Registrar => ("Registrar workspace", "Open the student directory to manage a record or make a new enrollment."),
+        RoleCodes.Auditor => ("Audit workspace", "Review recent events and look up the permissions for each role."),
+        RoleCodes.Administrator => ("Account administration", "Review account status and manage user access."),
+        _ => ("Dashboard", "")
+    };
 }
-<h1>Dashboard</h1>
-<p class="role-context">Active role <strong>@Model</strong></p>
-<partial name="_WorkspaceLinks" model="true" />
+<div class="workspace-hero">
+    <div class="workspace-heading">
+        <h1>@heading</h1>
+        @if (guidance.Length > 0)
+        {
+            <p>@guidance</p>
+        }
+        <p class="role-context visually-hidden">Active role <strong>@Model</strong></p>
+    </div>
+</div>
+<div class="dashboard-section">
+    <h2>Workspace tools</h2>
+    <partial name="_WorkspaceLinks" model="true" />
+</div>

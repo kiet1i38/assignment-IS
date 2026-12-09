@@ -27,6 +27,9 @@ Open `http://127.0.0.1:5186/` and select Sign in. The health endpoint at `/healt
 | `studenta`, `studentb` | Student |
 | `demo-student-a02` to `demo-student-a04` | Student in COURSE-A |
 | `demo-student-b02` to `demo-student-b04` | Student in COURSE-B |
+| `demo-student-a05`, `demo-student-a06` | Student in COURSE-A and COURSE-E (`a06` withdrawn from COURSE-E) |
+| `demo-student-b05`, `demo-student-b06` | Student in COURSE-B (`b05` also in COURSE-D) |
+| `demo-student-c01`, `demo-student-c02` | Student in COURSE-D (lecturerb) and COURSE-E (lecturera) |
 | `lecturera`, `lecturerb` | Lecturer |
 | `registrar` | Registrar |
 | `auditor` | Security Auditor |

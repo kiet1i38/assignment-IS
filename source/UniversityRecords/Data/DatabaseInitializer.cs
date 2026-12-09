@@ -40,7 +40,9 @@ public static class DatabaseInitializer
             {
                 "studenta", "studentb", "lecturera", "lecturerb", "registrar", "auditor", "admina", "adminb", "disabled", "multi",
                 "demo-student-a02", "demo-student-a03", "demo-student-a04",
-                "demo-student-b02", "demo-student-b03", "demo-student-b04"
+                "demo-student-b02", "demo-student-b03", "demo-student-b04",
+                "demo-student-a05", "demo-student-a06", "demo-student-b05", "demo-student-b06",
+                "demo-student-c01", "demo-student-c02"
             })
             {
                 var subject = new Account { Username = username, PasswordHash = "" };

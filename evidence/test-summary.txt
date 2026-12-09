@@ -1,10 +1,10 @@
 University Records System — isolated full-suite verification
-Tested revision a205c87310b86324a0cb82445a83852f957de32d
+Tested revision e5a2039b10c80df850537811c6e3b31c6b3510f1
 Command: python tests/run.py --suite all
 PostgreSQL 16 image pinned by digest; synthetic data; actual Chromium rendering.
 Result: 48 PASS, 0 FAIL, 0 NOT RUN in each run.
 Locales: C.UTF-8 and en_US.UTF-8. Per-case observations below come from the C.UTF-8 run.
-Docker Compose used the locally cached image at the pinned digest with --pull never.
+Docker Compose used the locally cached image at the pinned digest. The initialization script was mounted from a temporary copy with matching contents.
 
 Category counts: Audit 4, Auth 8, Authorization 30, Database/security 1, Injection/input 5
 

@@ -6,6 +6,10 @@
 }
 <h1>@Model.Course.Code · @Model.Course.Title</h1>
 <p><a href="/courses">Back to courses</a></p>
+@if (Model.Students.Count == 0)
+{
+    <p class="empty-state">No students are listed in this course.</p>
+}
 @foreach (var row in Model.Students)
 {
     <section>

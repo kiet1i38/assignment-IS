@@ -291,6 +291,13 @@ def verify_grades(port):
     first, other = fixture_id(301), fixture_id(302)
     allowed = lecturer.request(f"/courses/{course_a}/roster")
     assert allowed[0] == 200 and "Synthetic Student A" in allowed[2] and "Synthetic Student B" not in allowed[2]
+    other_lecturer = sign_in(port, "lecturerb", password)
+    other_roster = other_lecturer.request(f"/courses/{course_b}/roster")
+    assert other_roster[0] == 200 and "Synthetic Student B" in other_roster[2]
+    names_a = ("SYN-A02", "SYN-A03", "SYN-A04")
+    names_b = ("SYN-B02", "SYN-B03", "SYN-B04")
+    assert all(code in allowed[2] and code not in other_roster[2] for code in names_a)
+    assert all(code in other_roster[2] and code not in allowed[2] for code in names_b)
     print("T09 PASS — lecturer sees the assigned roster")
     token = lecturer.token(f"/courses/{course_a}/roster")
     before = grade_snapshot(first).split("|")

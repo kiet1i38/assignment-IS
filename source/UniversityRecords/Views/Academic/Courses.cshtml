@@ -4,7 +4,11 @@
     ViewData["Title"] = "Courses";
 }
 <h1>Courses</h1>
-<ul>
+@if (Model.Items.Count == 0)
+{
+    <p class="empty-state">No courses are available to this role on this page.</p>
+}
+<ul class="record-list">
     @foreach (var course in Model.Items)
     {
         <li>

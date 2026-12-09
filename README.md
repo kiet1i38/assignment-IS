@@ -25,6 +25,8 @@ Open `http://127.0.0.1:5186/` and select Sign in. The health endpoint at `/healt
 | Synthetic account | Role |
 | --- | --- |
 | `studenta`, `studentb` | Student |
+| `demo-student-a02` to `demo-student-a04` | Student in COURSE-A |
+| `demo-student-b02` to `demo-student-b04` | Student in COURSE-B |
 | `lecturera`, `lecturerb` | Lecturer |
 | `registrar` | Registrar |
 | `auditor` | Security Auditor |

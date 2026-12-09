@@ -36,10 +36,15 @@ public static class DatabaseInitializer
             var sql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "database", "seed-data.sql"));
             await using var seed = new NpgsqlCommand(sql, connection, transaction);
             var hasher = PasswordHasher();
-            foreach (var username in new[] { "studenta", "studentb", "lecturera", "lecturerb", "registrar", "auditor", "admina", "adminb", "disabled", "multi" })
+            foreach (var username in new[]
+            {
+                "studenta", "studentb", "lecturera", "lecturerb", "registrar", "auditor", "admina", "adminb", "disabled", "multi",
+                "demo-student-a02", "demo-student-a03", "demo-student-a04",
+                "demo-student-b02", "demo-student-b03", "demo-student-b04"
+            })
             {
                 var subject = new Account { Username = username, PasswordHash = "" };
-                seed.Parameters.AddWithValue(username + "_hash", hasher.HashPassword(subject, password));
+                seed.Parameters.AddWithValue(username.Replace('-', '_') + "_hash", hasher.HashPassword(subject, password));
             }
             await seed.ExecuteNonQueryAsync();
         }

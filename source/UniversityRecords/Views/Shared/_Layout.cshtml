@@ -7,18 +7,36 @@
     <link rel="stylesheet" href="/site.css" />
 </head>
 <body>
-    <header>
-        <a href="/">University Records</a>
-        @if (User.Identity?.IsAuthenticated is true)
+    @{
+        var signedIn = User.Identity?.IsAuthenticated is true;
+        var onDashboard = Context.Request.Path == "/dashboard";
+    }
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+        <a class="site-brand" href="/">University Records</a>
+        @if (signedIn)
         {
-            <a href="/dashboard">Dashboard</a>
-            <a href="/auth/role">Select role</a>
-            <form method="post" action="/logout">
-                @Html.AntiForgeryToken()
-                <button type="submit">Sign out</button>
-            </form>
+            <nav class="session-nav" aria-label="Session">
+                <a href="/auth/role" aria-current="@(Context.Request.Path == "/auth/role" ? "page" : null)">Select role</a>
+                <form method="post" action="/logout">
+                    @Html.AntiForgeryToken()
+                    <button type="submit">Sign out</button>
+                </form>
+            </nav>
         }
     </header>
-    <main>@RenderBody()</main>
+    <div class="@(signedIn ? "workspace" : "public-layout")">
+        @if (signedIn)
+        {
+            <aside class="workspace-sidebar" aria-label="Workspace navigation">
+                <a class="workspace-overview" href="/dashboard" aria-current="@(onDashboard ? "page" : null)">Dashboard</a>
+                @if (!onDashboard)
+                {
+                    <partial name="_WorkspaceLinks" model="false" />
+                }
+            </aside>
+        }
+        <main id="main-content" tabindex="-1">@RenderBody()</main>
+    </div>
 </body>
 </html>

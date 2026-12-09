@@ -3,7 +3,7 @@
     ViewData["Title"] = "Students";
 }
 <h1>Students</h1>
-<ul>
+<ul class="record-list">
     @foreach (var student in Model.Students.Items)
     {
         <li><a href="/students/@student.Id">@student.Code · @student.Name</a></li>

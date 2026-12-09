@@ -1,16 +1,22 @@
 @{
     ViewData["Title"] = "Sign in";
 }
-<h1>Sign in</h1>
-@if (ViewData["Failed"] is true)
-{
-    <p role="alert">Sign-in failed.</p>
-}
-<form method="post" action="/login">
-    @Html.AntiForgeryToken()
-    <label for="username">Username</label>
-    <input id="username" name="username" autocomplete="username" maxlength="64" required />
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required />
-    <button type="submit">Sign in</button>
-</form>
+<div class="welcome-layout">
+    <div class="welcome-intro">
+        <h1>University Records System</h1>
+        <p>Sign in to access the student records and courses available to your role.</p>
+    </div>
+    <form class="login-form" method="post" action="/login" aria-labelledby="login-title">
+        @Html.AntiForgeryToken()
+        <h2 id="login-title">Sign in</h2>
+        @if (ViewData["Failed"] is true)
+        {
+            <p role="alert">Sign-in failed.</p>
+        }
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" maxlength="64" required />
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required />
+        <button type="submit">Sign in</button>
+    </form>
+</div>

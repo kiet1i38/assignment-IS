@@ -4,6 +4,10 @@
 }
 <h1>Grades</h1>
 <p><a href="/students/@Model.Id">Student profile</a></p>
+@if (Model.Grades.Count == 0)
+{
+    <p class="empty-state">No grades are available in this record.</p>
+}
 <table>
     <thead><tr><th scope="col">Course</th><th scope="col">Score</th></tr></thead>
     <tbody>

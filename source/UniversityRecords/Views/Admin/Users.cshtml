@@ -5,11 +5,11 @@
 }
 <h1>Accounts</h1>
 <h2>Create account</h2>
-<form method="post" action="/admin/users">
+<form class="account-create" method="post" action="/admin/users">
     @Html.AntiForgeryToken()
     <label>Username <input name="username" maxlength="64" required /></label>
     <label>Password <input name="password" type="password" minlength="12" maxlength="256" required /></label>
-    <fieldset>
+    <fieldset class="role-options">
         <legend>Initial roles</legend>
         @foreach (var role in RoleCodes.All)
         {

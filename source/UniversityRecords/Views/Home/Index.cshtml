@@ -1,5 +1,15 @@
 @{
     ViewData["Title"] = "Home";
 }
-<h1>University Records System</h1>
-<p><a href="/login">Sign in</a></p>
+<div class="welcome-intro">
+    <h1>University Records System</h1>
+    <p>View student records and courses, manage enrollments, or review account activity according to your assigned role.</p>
+    @if (User.Identity?.IsAuthenticated is true)
+    {
+        <a class="button-link" href="/dashboard">Open dashboard</a>
+    }
+    else
+    {
+        <a class="button-link" href="/login">Sign in</a>
+    }
+</div>

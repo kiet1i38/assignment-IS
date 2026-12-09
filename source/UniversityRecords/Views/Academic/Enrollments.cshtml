@@ -5,6 +5,10 @@
 }
 <h1>Enrollments</h1>
 <p><a href="/students/@Model.Id">Student profile</a></p>
+@if (Model.Enrollments.Count == 0)
+{
+    <p class="empty-state">No enrollments are available in this record.</p>
+}
 @foreach (var row in Model.Enrollments)
 {
     <section>

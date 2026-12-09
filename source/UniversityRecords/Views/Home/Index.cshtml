@@ -1,5 +1,70 @@
+@using UniversityRecords.Data
 @{
-    ViewData["Title"] = "Home";
+    ViewData["Title"] = "University Records System";
 }
-<h1>University Records System</h1>
-<p><a href="/login">Sign in</a></p>
+<section class="hero entry-hero" aria-labelledby="entry-title" data-enter>
+    <div class="wrap">
+        <div class="hero-text entry-inner">
+            <div class="entry-copy">
+                <h1 id="entry-title"><span>University</span> Records System</h1>
+                <p>Student records, course rosters, and grades. Each session uses 1 assigned role.</p>
+                @if (User.Identity?.IsAuthenticated is true)
+                {
+                    <a class="button-link" href="/dashboard">Open dashboard <span aria-hidden="true">→</span></a>
+                }
+                else
+                {
+                    <a class="button-link" href="/login">Sign in <span aria-hidden="true">→</span></a>
+                }
+            </div>
+            <div class="product-visual" data-visual>
+                <div class="app-frame record-preview">
+                    <div class="preview-bar">
+                        <span class="preview-brand"><span class="brand-mark" aria-hidden="true"><i></i></span> University Records</span>
+                        <span>Demo data</span>
+                    </div>
+                    <div class="preview-body">
+                        <span class="preview-path">Courses <span aria-hidden="true">/</span> COURSE-A</span>
+                        <p class="preview-title">Course roster</p>
+                        <table class="data-table preview-table" aria-label="Demo course roster">
+                            <thead><tr><th scope="col">Student code</th><th scope="col">Enrollment</th><th scope="col">Score</th></tr></thead>
+                            <tbody>
+                                <tr><td>SYN-A</td><td><span class="status status-positive">Active</span></td><td>8.00</td></tr>
+                                <tr><td>SYN-A02</td><td><span class="status status-positive">Active</span></td><td>7.25</td></tr>
+                                <tr><td>SYN-A03</td><td><span class="status status-positive">Active</span></td><td>9.00</td></tr>
+                                <tr><td>SYN-A04</td><td><span class="status status-positive">Active</span></td><td>Pending</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+<section class="workspace-guide" id="workspaces" aria-labelledby="workspaces-title">
+    <div class="wrap guide-inner">
+        <h2 id="workspaces-title">University roles</h2>
+        <dl class="guide-list">
+            <div><dt>Student</dt><dd>View your grades and enrollments, and update your contact details.</dd></div>
+            <div><dt>Lecturer</dt><dd>Open assigned class rosters and enter grades.</dd></div>
+            <div><dt>Registrar</dt><dd>Create student records and manage enrollments.</dd></div>
+            <div><dt>Security auditor</dt><dd>Filter audit events and review the access policy.</dd></div>
+            <div><dt>System administrator</dt><dd>Create accounts and manage role assignments.</dd></div>
+        </dl>
+        <div class="guide-moment" data-moment="counter-rolls">
+            <p><strong data-count>@RoleCodes.All.Count</strong><span>Available roles</span></p>
+            <p>Your assigned role determines which records and tools you can open.</p>
+            @if (User.Identity?.IsAuthenticated is true)
+            {
+                <a class="button-link" href="/dashboard">Open dashboard <span aria-hidden="true">→</span></a>
+            }
+            else
+            {
+                <a class="button-link" href="/login">Sign in <span aria-hidden="true">→</span></a>
+            }
+        </div>
+    </div>
+</section>
+@section Scripts {
+    <script type="module" src="/assets/moments/moments.js" asp-append-version="true"></script>
+}

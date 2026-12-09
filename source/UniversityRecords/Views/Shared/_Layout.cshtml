@@ -1,24 +1,79 @@
+@using System.Security.Claims
+@using System.Globalization
+@{
+    var signedIn = User.Identity?.IsAuthenticated is true;
+    var path = Context.Request.Path;
+    var workspacePage = signedIn && path != "/" && path != "/login";
+    var role = User.FindFirstValue(ClaimTypes.Role);
+    var roleName = role is null ? "Select role" :
+        CultureInfo.InvariantCulture.TextInfo.ToTitleCase(role.Replace('_', ' ').ToLowerInvariant());
+}
 <!doctype html>
-<html lang="en">
+<html lang="en" class="m-enter" data-type="software" data-radius="soft" data-buttons="solid">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <meta name="description" content="University Records brings student records, course rosters, and account activity into one role-based workspace." />
+    <meta name="theme-color" content="#f3f5fa" />
+    <meta property="og:title" content="University Records System" />
+    <meta property="og:description" content="Student records, course rosters, and account activity by role." />
     <title>@ViewData["Title"] · University Records</title>
-    <link rel="stylesheet" href="/site.css" />
+    <link rel="stylesheet" href="/site.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <a href="/">University Records</a>
-        @if (User.Identity?.IsAuthenticated is true)
-        {
-            <a href="/dashboard">Dashboard</a>
-            <a href="/auth/role">Select role</a>
-            <form method="post" action="/logout">
-                @Html.AntiForgeryToken()
-                <button type="submit">Sign out</button>
-            </form>
-        }
+<body class="@(workspacePage ? "authenticated" : "public-page")">
+    <header class="nav site-header">
+        <div class="wrap site-header-inner">
+            <a class="skip-link" href="#main-content">Skip to content</a>
+            <a class="site-brand" href="@(workspacePage ? "/dashboard" : "/")">
+                <span class="brand-mark" aria-hidden="true"><i></i></span>
+                <span>University Records</span>
+            </a>
+            @if (workspacePage)
+            {
+                <nav class="session-nav" aria-label="Session">
+                    <a class="role-link" href="/auth/role" aria-label="Select role" title="Change active role"
+                       aria-current="@(path == "/auth/role" ? "page" : null)">@roleName</a>
+                    <form method="post" action="/logout">
+                        @Html.AntiForgeryToken()
+                        <button class="button-secondary sign-out" type="submit">Sign out</button>
+                    </form>
+                </nav>
+            }
+            else
+            {
+                <nav aria-label="Public pages">
+                    @if (path == "/")
+                    {
+                        <a class="text-action" href="#workspaces">Workspaces</a>
+                    }
+                    else
+                    {
+                        <a class="text-action" href="/">Overview</a>
+                    }
+                </nav>
+            }
+        </div>
     </header>
-    <main>@RenderBody()</main>
+    @if (workspacePage)
+    {
+        <div class="workspace">
+            <aside class="workspace-sidebar" aria-label="Workspace navigation">
+                <nav aria-label="Workspace">
+                    <a class="workspace-overview" href="/dashboard" aria-current="@(path == "/dashboard" ? "page" : null)">
+                        <span class="nav-grid" aria-hidden="true"></span> Overview
+                    </a>
+                </nav>
+                <partial name="_WorkspaceLinks" model="false" />
+            </aside>
+            <main id="main-content" tabindex="-1"><div class="workspace-content">@RenderBody()</div></main>
+        </div>
+    }
+    else
+    {
+        <main id="main-content" class="public-layout" tabindex="-1">@RenderBody()</main>
+    }
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

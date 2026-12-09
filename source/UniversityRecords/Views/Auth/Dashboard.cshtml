@@ -1,30 +1,28 @@
+@using UniversityRecords.Data
 @model string
 @{
     ViewData["Title"] = "Dashboard";
+    var (heading, guidance) = Model switch
+    {
+        RoleCodes.Student => ("Student workspace", "Open your record to view grades, check enrollments, or update your contact details."),
+        RoleCodes.Lecturer => ("Lecturer workspace", "Start with an assigned course to see its roster and enter grades."),
+        RoleCodes.Registrar => ("Registrar workspace", "Open the student directory to manage a record or make a new enrollment."),
+        RoleCodes.Auditor => ("Audit workspace", "Review recent events and look up the permissions for each role."),
+        RoleCodes.Administrator => ("Account administration", "Review account status and manage user access."),
+        _ => ("Dashboard", "")
+    };
 }
-<h1>Dashboard</h1>
-@if (Model is not null)
-{
-    <p>Active role: <strong>@Model</strong></p>
-    @if (Model == UniversityRecords.Data.RoleCodes.Student)
-    {
-        <p><a href="/students/me">My student record</a></p>
-    }
-    @if (Model is UniversityRecords.Data.RoleCodes.Student or UniversityRecords.Data.RoleCodes.Registrar or UniversityRecords.Data.RoleCodes.Lecturer)
-    {
-        <p><a href="/courses">Courses</a></p>
-    }
-    @if (Model == UniversityRecords.Data.RoleCodes.Registrar)
-    {
-        <p><a href="/students">Student records</a></p>
-    }
-    @if (Model == UniversityRecords.Data.RoleCodes.Auditor)
-    {
-        <p><a href="/audit/logs">Security audit</a></p>
-        <p><a href="/audit/policy">Access policy</a></p>
-    }
-    @if (Model == UniversityRecords.Data.RoleCodes.Administrator)
-    {
-        <p><a href="/admin/users">Manage accounts</a></p>
-    }
-}
+<div class="workspace-hero">
+    <div class="workspace-heading">
+        <h1>@heading</h1>
+        @if (guidance.Length > 0)
+        {
+            <p>@guidance</p>
+        }
+        <p class="role-context visually-hidden">Active role <strong>@Model</strong></p>
+    </div>
+</div>
+<div class="dashboard-section">
+    <h2>Workspace tools</h2>
+    <partial name="_WorkspaceLinks" model="true" />
+</div>

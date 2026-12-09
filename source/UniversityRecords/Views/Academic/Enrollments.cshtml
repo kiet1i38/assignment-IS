@@ -3,26 +3,38 @@
 @{
     ViewData["Title"] = "Enrollments";
 }
+<a class="back-link" href="/students/@Model.Id">← Student profile</a>
 <h1>Enrollments</h1>
-<p><a href="/students/@Model.Id">Student profile</a></p>
-@foreach (var row in Model.Enrollments)
+@if (Model.Enrollments.Count == 0)
 {
-    <section>
-        <h2>@row.Code · @row.Title</h2>
-        <p>@row.Status</p>
-        @if (User.IsInRole(RoleCodes.Registrar))
+    <p class="empty-state">No enrollments are available in this record.</p>
+}
+else
+{
+    <div class="panel ledger">
+        @foreach (var row in Model.Enrollments)
         {
-            <form method="post" action="/enrollments/@row.Id/status">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="version" value="@row.Version" />
-                <label>Status for @row.Code
-                    <select name="status">
-                        <option value="ACTIVE" selected="@(row.Status == "ACTIVE")">Active</option>
-                        <option value="WITHDRAWN" selected="@(row.Status == "WITHDRAWN")">Withdrawn</option>
-                    </select>
-                </label>
-                <button type="submit">Save status</button>
-            </form>
+            <section class="ledger-row">
+                <div>
+                    <h2>@row.Title</h2>
+                    <span class="record-code">@row.Code</span>
+                </div>
+                <span class="status @(row.Status == Enrollment.Active ? "status-positive" : "")">@row.Status</span>
+                @if (User.IsInRole(RoleCodes.Registrar))
+                {
+                    <form class="inline-editor" method="post" action="/enrollments/@row.Id/status">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="version" value="@row.Version" />
+                        <label>Status for @row.Code
+                            <select name="status">
+                                <option value="ACTIVE" selected="@(row.Status == "ACTIVE")">Active</option>
+                                <option value="WITHDRAWN" selected="@(row.Status == "WITHDRAWN")">Withdrawn</option>
+                            </select>
+                        </label>
+                        <button class="button-secondary" type="submit">Save status</button>
+                    </form>
+                }
+            </section>
         }
-    </section>
+    </div>
 }

@@ -1,69 +1,99 @@
 @using UniversityRecords.Data
+@using System.Globalization
 @model UniversityRecords.Identity.AccountPage
 @{
     ViewData["Title"] = "Accounts";
+    string RoleName(string role) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(role.Replace('_', ' ').ToLowerInvariant());
 }
-<h1>Accounts</h1>
-<h2>Create account</h2>
-<form method="post" action="/admin/users">
-    @Html.AntiForgeryToken()
-    <label>Username <input name="username" maxlength="64" required /></label>
-    <label>Password <input name="password" type="password" minlength="12" maxlength="256" required /></label>
-    <fieldset>
-        <legend>Initial roles</legend>
-        @foreach (var role in RoleCodes.All)
-        {
-            <label><input name="roles" type="checkbox" value="@role" /> @role</label>
-        }
-    </fieldset>
-    <button type="submit">Create account</button>
-</form>
+<div class="page-heading">
+    <div><h1>Accounts</h1><p>Review account status and open an account to manage its roles.</p></div>
+    <a class="button-link" href="#create-account">Create account</a>
+</div>
 <h2>Manage accounts</h2>
-@foreach (var account in Model.Accounts)
-{
-    <section>
-        <h3>@account.Username</h3>
-        <p>@(account.Enabled ? "Enabled" : "Disabled") · @string.Join(", ", account.Roles)</p>
-        @if (account.Id != Model.ActorId)
+<div class="panel account-list">
+    @foreach (var account in Model.Accounts)
+    {
+        var statusClass = account.Enabled ? "status-positive" : "status-negative";
+        var status = account.Enabled ? "Enabled" : "Disabled";
+        var roles = account.Roles.Count > 0 ? string.Join(", ", account.Roles.Select(RoleName)) : "No roles";
+        var grantable = RoleCodes.All.Except(account.Roles).ToArray();
+        if (account.Id == Model.ActorId || (!account.Enabled && account.Roles.Count == 0))
         {
-            @if (account.Enabled)
-            {
-                <form method="post" action="/admin/users/@account.Id/disable">
-                    @Html.AntiForgeryToken()
-                    <button type="submit">Disable @account.Username</button>
-                </form>
-                <form method="post" action="/admin/users/@account.Id/roles/add">
-                    @Html.AntiForgeryToken()
-                    <label>Grant role to @account.Username
-                        <select name="role">
-                            @foreach (var role in RoleCodes.All.Except(account.Roles))
-                            {
-                                <option value="@role">@role</option>
-                            }
-                        </select>
-                    </label>
-                    <button type="submit">Grant role</button>
-                </form>
-            }
-            @if (account.Roles.Count > 0)
-            {
-                <form method="post" action="/admin/users/@account.Id/roles/remove">
-                    @Html.AntiForgeryToken()
-                    <label>Remove role from @account.Username
-                        <select name="role">
-                            @foreach (var role in account.Roles)
-                            {
-                                <option value="@role">@role</option>
-                            }
-                        </select>
-                    </label>
-                    <button type="submit">Remove role</button>
-                </form>
-            }
+            <div class="account-row account-summary">
+                <strong class="account-name">@account.Username</strong>
+                <span class="status @statusClass">@status</span>
+                <span class="account-roles">@roles</span>
+                @if (account.Id == Model.ActorId)
+                {
+                    <span class="account-action">Current account</span>
+                }
+            </div>
+            continue;
         }
-    </section>
-}
+        <details class="account-row">
+            <summary class="account-summary">
+                <strong class="account-name">@account.Username</strong>
+                <span class="status @statusClass">@status</span>
+                <span class="account-roles">@roles</span>
+                <span class="account-action">Manage <span aria-hidden="true">⌄</span></span>
+            </summary>
+            <div class="account-actions">
+                @if (account.Enabled && grantable.Length > 0)
+                {
+                    <form class="inline-editor" method="post" action="/admin/users/@account.Id/roles/add">
+                        @Html.AntiForgeryToken()
+                        <label>Grant role to @account.Username
+                            <select name="role">
+                                @foreach (var role in grantable)
+                                {
+                                    <option value="@role">@RoleName(role)</option>
+                                }
+                            </select>
+                        </label>
+                        <button class="button-secondary" type="submit">Grant role</button>
+                    </form>
+                }
+                @if (account.Roles.Count > 0)
+                {
+                    <form class="inline-editor" method="post" action="/admin/users/@account.Id/roles/remove">
+                        @Html.AntiForgeryToken()
+                        <label>Remove role from @account.Username
+                            <select name="role">
+                                @foreach (var role in account.Roles)
+                                {
+                                    <option value="@role">@RoleName(role)</option>
+                                }
+                            </select>
+                        </label>
+                        <button class="button-secondary" type="submit">Remove role</button>
+                    </form>
+                }
+                @if (account.Enabled)
+                {
+                    <form class="disable-account" method="post" action="/admin/users/@account.Id/disable">
+                        @Html.AntiForgeryToken()
+                        <button class="button-secondary button-danger" type="submit">Disable @account.Username</button>
+                    </form>
+                }
+            </div>
+        </details>
+    }
+</div>
 <nav aria-label="Account pages">
     @if (Model.Page > 0) { <a href="/admin/users?page=@(Model.Page - 1)">Previous</a> }
     @if (Model.HasNext) { <a href="/admin/users?page=@(Model.Page + 1)">Next</a> }
 </nav>
+<h2 id="create-account">Create account</h2>
+<form class="panel account-create" method="post" action="/admin/users">
+    @Html.AntiForgeryToken()
+    <label>Username <input name="username" maxlength="64" required /></label>
+    <label>Password <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required /></label>
+    <fieldset class="role-options">
+        <legend>Initial roles</legend>
+        @foreach (var role in RoleCodes.All)
+        {
+            <label><input name="roles" type="checkbox" value="@role" /> @RoleName(role)</label>
+        }
+    </fieldset>
+    <button type="submit">Create account</button>
+</form>

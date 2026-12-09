@@ -3,8 +3,10 @@
 @{
     ViewData["Title"] = "Security audit";
 }
-<h1>Security audit</h1>
-<form method="get" action="/audit/logs">
+<div class="page-heading">
+    <div><h1>Security audit</h1><p>Review account activity and record changes. All timestamps are in UTC.</p></div>
+</div>
+<form class="panel audit-filters" method="get" action="/audit/logs">
     <label>Event
         <select name="type">
             <option value="">All events</option>
@@ -22,21 +24,37 @@
         </select>
     </label>
     <input type="hidden" name="size" value="@Model.Size" />
-    <button type="submit">Filter</button>
+    <button type="submit">Apply filters</button>
+    @if (!string.IsNullOrEmpty(Model.Type) || !string.IsNullOrEmpty(Model.Result))
+    {
+        <a class="text-action filter-reset" href="/audit/logs?size=@Model.Size">Clear filters</a>
+    }
 </form>
-<div class="table-scroll">
+<p class="table-scroll-note" id="audit-scroll-note">Scroll the table for more columns.</p>
+<div class="table-scroll audit-table" tabindex="0" role="region" aria-label="Audit events" aria-describedby="audit-scroll-note">
 <table>
     <thead><tr>
-        <th scope="col">UTC time</th><th scope="col">Actor</th><th scope="col">Role</th>
-        <th scope="col">Event</th><th scope="col">Target</th><th scope="col">Result</th>
+        <th scope="col">Event</th><th scope="col">Result</th><th scope="col">UTC time</th>
+        <th scope="col">Role</th><th scope="col">Actor</th><th scope="col">Target</th>
         <th scope="col">Detail</th><th scope="col">Request ID</th>
     </tr></thead>
     <tbody>
+        @if (Model.Rows.Count == 0)
+        {
+            <tr><td colspan="8">No events match these filters.</td></tr>
+        }
         @foreach (var row in Model.Rows)
         {
-            <tr><td>@row.Timestamp.ToUniversalTime().ToString("u")</td><td>@(row.Actor?.ToString() ?? "Unknown")</td>
-                <td>@row.Role</td><td>@row.Event</td><td>@row.TargetType @row.Target</td>
-                <td>@row.Result</td><td>@row.Detail</td><td>@row.RequestId</td></tr>
+            <tr>
+                <td class="audit-event">@row.Event</td>
+                <td><span class="status @(row.Result == "SUCCESS" ? "status-positive" : "status-negative")">@row.Result</span></td>
+                <td class="audit-time">@row.Timestamp.ToUniversalTime().ToString("u")</td>
+                <td class="audit-role">@row.Role</td>
+                <td class="audit-id">@(row.Actor?.ToString() ?? "Unknown")</td>
+                <td>@row.TargetType @if (row.Target is Guid target) { <div class="audit-id">@target</div> }</td>
+                <td class="audit-id">@row.Detail</td>
+                <td class="audit-id">@row.RequestId</td>
+            </tr>
         }
     </tbody>
 </table>

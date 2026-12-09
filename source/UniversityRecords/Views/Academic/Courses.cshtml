@@ -3,18 +3,27 @@
 @{
     ViewData["Title"] = "Courses";
 }
-<h1>Courses</h1>
-<ul>
+<div class="page-heading">
+    <div>
+        <h1>Courses</h1>
+        <p>@(User.IsInRole(RoleCodes.Student) ? "Courses on your student record." : "Open a course to review its roster.")</p>
+    </div>
+</div>
+@if (Model.Items.Count == 0)
+{
+    <p class="empty-state">No courses are available to this role on this page.</p>
+}
+<ul class="record-list">
     @foreach (var course in Model.Items)
     {
         <li>
             @if (User.IsInRole(RoleCodes.Lecturer) || User.IsInRole(RoleCodes.Registrar))
             {
-                <a href="/courses/@course.Id/roster">@course.Code · @course.Title</a>
+                <a href="/courses/@course.Id/roster"><span class="record-code">@course.Code</span><span>@course.Title</span><span class="record-arrow" aria-hidden="true">→</span></a>
             }
             else
             {
-                <strong>@course.Code</strong> @course.Title
+                <div class="record-row"><span class="record-code">@course.Code</span><span>@course.Title</span></div>
             }
         </li>
     }

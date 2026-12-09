@@ -4,21 +4,24 @@
     ViewData["Title"] = "Student profile";
     var registrar = User.IsInRole(RoleCodes.Registrar);
 }
-<h1>@Model.Name</h1>
-<p>@Model.Code</p>
-<nav aria-label="Student records">
+<div class="workspace-heading">
+    <p class="record-code">@Model.Code</p>
+    <h1>@Model.Name</h1>
+</div>
+<nav class="record-tabs" id="profile-details" aria-label="Student records">
+    <span aria-current="page">Profile</span>
     <a href="/students/@Model.Id/enrollments">Enrollments</a>
     <a href="/students/@Model.Id/grades">Grades</a>
 </nav>
 @if (Model.Email is not null)
 {
-    <dl>
+    <dl class="panel record-details">
         <dt>Email</dt><dd>@Model.Email</dd>
         <dt>Phone</dt><dd>@Model.Phone</dd>
         <dt>Address</dt><dd id="student-address">@Model.Address</dd>
     </dl>
     <h2>@(registrar ? "Update student record" : "Update contact information")</h2>
-    <form method="post" action="/students/@Model.Id/@(registrar ? "update" : "contact")">
+    <form class="panel form-panel" method="post" action="/students/@Model.Id/@(registrar ? "update" : "contact")">
         @Html.AntiForgeryToken()
         <input type="hidden" name="version" value="@Model.Version" />
         @if (registrar)
@@ -34,7 +37,7 @@
 @if (registrar && Model.Courses.Count > 0)
 {
     <h2>Enroll in a course</h2>
-    <form method="post" action="/enrollments">
+    <form class="panel form-panel" method="post" action="/enrollments">
         @Html.AntiForgeryToken()
         <input type="hidden" name="studentId" value="@Model.Id" />
         <label>Course

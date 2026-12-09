@@ -4,25 +4,49 @@
 @{
     ViewData["Title"] = "Course roster";
 }
-<h1>@Model.Course.Code · @Model.Course.Title</h1>
-<p><a href="/courses">Back to courses</a></p>
-@foreach (var row in Model.Students)
+<a class="back-link" href="/courses">← Back to courses</a>
+<div class="workspace-heading">
+    <p class="record-code">@Model.Course.Code</p>
+    <h1>@Model.Course.Title</h1>
+    <p>@Model.Students.Count @(Model.Students.Count == 1 ? "student" : "students") in this roster</p>
+</div>
+@if (Model.Students.Count == 0)
 {
-    <section>
-        <h2><a href="/students/@row.StudentId">@row.Code · @row.Name</a></h2>
-        <p>@row.Status · Score @(row.Score?.ToString(CultureInfo.InvariantCulture) ?? "Pending")</p>
-        @if (User.IsInRole(RoleCodes.Lecturer) && row.Status == Enrollment.Active)
+    <p class="empty-state">No students are listed in this course.</p>
+}
+else
+{
+    <div class="panel ledger roster-ledger">
+        <div class="ledger-heading" aria-hidden="true">
+            <span>Student</span><span>Enrollment and score</span>
+            @if (User.IsInRole(RoleCodes.Lecturer)) { <span>Grade entry</span> }
+        </div>
+        @foreach (var row in Model.Students)
         {
-            var action = row.Score.HasValue ? "update" : "create";
-            <form method="post" action="/enrollments/@row.EnrollmentId/grade/@action">
-                @Html.AntiForgeryToken()
-                @if (row.Version is long version)
+            <section class="ledger-row">
+                <div>
+                    <h2><a href="/students/@row.StudentId">@row.Name</a></h2>
+                    <span class="record-code">@row.Code</span>
+                </div>
+                <div class="roster-result">
+                    <span class="status @(row.Status == Enrollment.Active ? "status-positive" : "")">@row.Status</span>
+                    <span class="score-value">@(row.Score?.ToString(CultureInfo.InvariantCulture) ?? "Pending")</span>
+                </div>
+                @if (User.IsInRole(RoleCodes.Lecturer) && row.Status == Enrollment.Active)
                 {
-                    <input type="hidden" name="version" value="@version" />
+                    var action = row.Score.HasValue ? "update" : "create";
+                    <form class="inline-editor score-editor" method="post" action="/enrollments/@row.EnrollmentId/grade/@action">
+                        @Html.AntiForgeryToken()
+                        @if (row.Version is long version)
+                        {
+                            <input type="hidden" name="version" value="@version" />
+                        }
+                        <label>Score <input name="score" aria-label="Score for @row.Name" inputmode="decimal"
+                                            value="@row.Score?.ToString(CultureInfo.InvariantCulture)" required /></label>
+                        <button class="button-secondary" type="submit">Save grade</button>
+                    </form>
                 }
-                <label>Score for @row.Name <input name="score" inputmode="decimal" value="@row.Score?.ToString(CultureInfo.InvariantCulture)" required /></label>
-                <button type="submit">Save grade</button>
-            </form>
+            </section>
         }
-    </section>
+    </div>
 }

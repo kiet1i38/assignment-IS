@@ -1,16 +1,30 @@
 @{
     ViewData["Title"] = "Sign in";
 }
-<h1>Sign in</h1>
-@if (ViewData["Failed"] is true)
-{
-    <p role="alert">Sign-in failed.</p>
+<section class="hero login-hero" aria-labelledby="login-title" data-enter>
+    <div class="wrap login-inner">
+        <div class="hero-text login-copy">
+            <h1 id="login-title">Sign in</h1>
+            <p>Use your University Records username and password.</p>
+            <form class="login-form" method="post" action="/login" aria-labelledby="login-title">
+                @Html.AntiForgeryToken()
+                @if (ViewData["Failed"] is true)
+                {
+                    <p class="form-error" role="alert">Sign-in failed. Check your username and password.</p>
+                }
+                <label for="username">Username</label>
+                <input id="username" name="username" autocomplete="username" maxlength="64" required />
+                <label for="password">Password</label>
+                <div class="password-field">
+                    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required />
+                    <button class="password-toggle" type="button" aria-controls="password" hidden>Show password</button>
+                </div>
+                <button type="submit">Sign in <span aria-hidden="true">→</span></button>
+            </form>
+        </div>
+        <partial name="_EntryVisual" />
+    </div>
+</section>
+@section Scripts {
+    <script src="/sign-in.js" asp-append-version="true" defer></script>
 }
-<form method="post" action="/login">
-    @Html.AntiForgeryToken()
-    <label for="username">Username</label>
-    <input id="username" name="username" autocomplete="username" maxlength="64" required />
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required />
-    <button type="submit">Sign in</button>
-</form>
